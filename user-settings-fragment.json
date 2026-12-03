@@ -1,0 +1,80 @@
+{
+  "_comment": "使用者層（~/.claude/settings.json）設定片段——新機手動合併下面三個鍵（permissions.ask、hooks、claudeMdExcludes），不要整檔覆蓋（那裡還有 model／effortLevel／statusLine 等個人設定）。本說明只是索引：每組設定的行為與設計全文住在括號裡指的權威檔，要改行為就改那裡，不要在這裡寫第二份。①permissions.ask：攔 git commit（2 條）＋安裝指令前綴（10 條）；只攔以該前綴開頭的指令，複合指令攔不到（rules/LOCAL_TOOLBOX.md §2、rules/KNOWN_ISSUES.md §1）。②hooks.PreToolUse：Bash 指令守門 bash-guard.sh（hooks/README.md §8）。③hooks.PostCompact＋hooks.SessionStart 的 compact 那組：HANDOFF 自動快照與壓縮後提醒（hooks/README.md §1～§5；屬筆記模組，不想要可刪這兩段）。④hooks.SessionStart 的 startup|resume|clear 那組＋hooks.UserPromptSubmit：需求卡注入與語言提醒 task-card-session.sh（hooks/README.md §6）。⑤同一組 SessionStart 的 secret-scan-session.sh：開場機密掃描（hooks/README.md §7）。⑥claudeMdExcludes：不讓 agent-relay-kit 的 rules/ 在每個 session 開場全部載入；pattern 比對 symlink 的目標路徑，repo clone 成別的資料夾名要跟著改（rules/KNOWN_ISSUES.md §6）。所有 hook 的 command 都走 bootstrap 佈署的固定入口 $HOME/.claude/workflow-hooks/，新機不用改路徑。通知不在本檔：走 Claude Code 內建自動偵測（rules/KNOWN_ISSUES.md §2）。維護：改使用者層 settings 的這三個鍵之後同步本檔（rules/MAINTENANCE_AND_LETTER.md §一-4）。",
+  "claudeMdExcludes": [
+    "**/agent-relay-kit/rules/**"
+  ],
+  "permissions": {
+    "ask": [
+      "Bash(git commit)",
+      "Bash(git commit *)",
+      "Bash(brew install *)",
+      "Bash(npm install -g *)",
+      "Bash(npm install --global *)",
+      "Bash(npm i -g *)",
+      "Bash(pip install *)",
+      "Bash(pip3 install *)",
+      "Bash(uv tool install *)",
+      "Bash(uv pip install *)",
+      "Bash(cargo install *)",
+      "Bash(gem install *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/workflow-hooks/bash-guard.sh\""
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "matcher": "manual|auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/workflow-hooks/handoff-autosnapshot.sh\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/workflow-hooks/handoff-remind.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/workflow-hooks/task-card-session.sh\""
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/workflow-hooks/secret-scan-session.sh\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/workflow-hooks/task-card-session.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

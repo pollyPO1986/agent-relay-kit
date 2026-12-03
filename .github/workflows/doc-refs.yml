@@ -1,0 +1,25 @@
+# 文件引用檢查：文件裡寫到的本 repo 路徑（rules/、docs/、skills/、tools/、hooks/、templates/、agents/）不存在就失敗。
+# 第二步：兩語系 README 結構同步檢查（標題、程式碼區塊、相對連結）。
+# 本機等同指令：node tools/checkDocRefs.mjs --workflow . ；node tools/checkReadmeSync.mjs .
+name: doc-refs
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  check-doc-refs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: 檢查文件引用（只掃本 repo）
+        run: node tools/checkDocRefs.mjs --workflow .
+      - name: 檢查兩語系 README 結構同步
+        run: node tools/checkReadmeSync.mjs .

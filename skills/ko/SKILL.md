@@ -1,0 +1,92 @@
+---
+name: ko
+description: 新 session 開場儀式 KO（Kick-off，啟動／開工；亦即 session orientation 定向）——實讀筆記目錄的 HANDOFF.md 與它指名的檔案，回報核銷證據後停下等指示。不問任何問題；找不到個人層或 HANDOFF 就明說缺什麼、建議打 /setup。使用者在接續專案工作的全新 session 打 /ko 時使用；快速問答 session 不適用。
+---
+
+# /ko（Kick-off）— 新 session 開場定向（帶核銷的 ko 儀式）
+
+> **這份 skill 是什麼**：取代「手貼長換窗指令」的固定入口。核心設計＝**實讀＋核銷**：
+> 每個檔案都要用 Read 工具真的讀過，並在開工前回報證據，讓使用者一眼驗證你沒有略讀。
+> **只讀、不問、不建檔**：缺東西就回報缺什麼、建議打 `/setup`、停下。問答與建檔是 `/setup` 的事。
+> 母本在 `agent-relay-kit/skills/ko/`（symlink 佈署到 `~/.claude/skills/ko`，跨專案、所有 worktree 生效）。
+> 換窗檔格式與硬規則的權威＝`rules/COLLABORATION_PROTOCOLS.md` §3，本檔不重抄。
+
+## 執行步驟（依序、不可跳步）
+
+### 1. 語言與規範自檢
+
+- 語言硬規則住全域個人層 `~/.claude/personal/_global.md`（已由 `~/.claude/CLAUDE.md` import）；照它回覆。若它不在 context（沒跑過 bootstrap）→ 用使用者這則訊息的語言回覆，並在步驟 4 的缺項列出。
+- 重新 attend `_global.md` §0 制度路由表（它已在 context，但你要「當作規定」而不是「當作背景」）。
+
+### 1-1. 每月用量盤點（只檢查、只提醒，不代跑）
+
+```bash
+m="$(cat ~/.claude/state/token-usage.last 2>/dev/null)"; [ "$m" = "$(date +%Y-%m)" ] && echo DONE || echo "PENDING (last=${m:-無})"
+```
+
+- `DONE`＝本月已經跑過，回報裡不提。
+- `PENDING`＝在回報加一行提醒（格式見步驟 4），**不要自己跑**，使用者說「跑用量盤點」才跑。腳本路徑由 hook 入口反推，不寫死：`"$(cd -P ~/.claude/workflow-hooks/.. && pwd)/tools/token-usage.sh"`；跑完腳本會自己寫入本月記號。判讀與回報內容見 agent-relay-kit `rules/MAINTENANCE_AND_LETTER.md` §一-6。
+- 這一步不管步驟 2 有沒有缺項都要做。
+
+### 2. 定位 HANDOFF.md（三跳，任一跳失敗＝停）
+
+1. **專案名**：讀專案 root `CLAUDE.md` 末行的 `@~/.claude/personal/<專案名>.md`，取 `<專案名>`。沒有這行→缺項「專案 CLAUDE.md 未掛個人層」。
+2. **筆記目錄**：Read `~/.claude/personal/<專案名>.md`，找 `setup:notes_dir=...` 行（檔頂「機器可讀設定」區塊）取絕對路徑。檔不存在或值是 `TODO`→缺項「個人層未設定筆記路徑」。
+3. **HANDOFF**：`<notes_dir>/HANDOFF.md`。不存在→缺項「HANDOFF.md 不存在」。
+
+硬規則：**不猜路徑、不翻目錄找替代檔、不自己建 HANDOFF**。有任何缺項→跳到步驟 4 的「缺項版」回報，然後停下。
+
+### 3. 實讀（用 Read 工具，禁止憑 context 略過）
+
+1. Read `HANDOFF.md` 全檔。
+2. 數人工段行數（Bash）：
+
+   ```bash
+   awk '/<!-- handoff:manual:start -->/{f=1;next} /<!-- handoff:manual:end -->/{f=0} f&&NF' <notes_dir>/HANDOFF.md | wc -l
+   ```
+
+   HANDOFF 有「待辦」段（`handoff:todo` 標記，例如 notes-lite）時，另數該段的 `- [ ]` 條數；沒有這段就略過。
+3. 依人工段「必讀」清單**逐檔 Read**——它列什麼就讀什麼，一個都不能省；讀不到的檔明說路徑與錯誤，不得默默跳過。
+4. 「警語」或個人層 §5 若有「ko 例行檢查」項（如 `git fetch origin master` 對時），**當場執行**並把結果納入回報。
+
+硬規則：「CLAUDE.md／MEMORY.md 已自動載入」**不能**當作省略實讀的理由——HANDOFF 與必讀檔不在自動 context。
+
+### 4. 核銷回報（開工前的驗證證據，缺一不得開工）
+
+```markdown
+## 開工核銷
+
+| 檔案 | 最後更新 | 3 個關鍵要點 |
+| --- | --- | --- |
+| HANDOFF.md（人工段 N/40 行；待辦 M 條〔有待辦段才寫〕） | <檔頂戳記 at=> | <要點 1／2／3> |
+| <必讀 1 的路徑> | <日期或「檔內未標」> | <要點 1／2／3> |
+
+- 人工段 > 40 行或待辦 ≥ 20 條：⚠️ 第一件事提議「照專案 profile（`setup:notes_profile`）的收尾歸檔動作歸檔」或「換 profile」——只提議，不代做。
+- ⚠️ ko 例行檢查：<做了什麼、結果；無則寫「無」>
+- 📊 本月（<YYYY-MM>）尚未跑用量盤點（上次：<記號值或「無」>）；說「跑用量盤點」我就跑〔步驟 1-1 是 PENDING 才寫這行〕
+- 下一個任務：<HANDOFF「下一步」第 1 條原文>
+```
+
+**缺項版**（步驟 2 任一跳失敗時改用這個，然後停下）：
+
+```markdown
+## 開工核銷（未完成）
+
+- 規範自檢：<語言／路由表 attend 狀態>
+- ❌ 缺項：<專案 CLAUDE.md 未掛個人層／個人層未設定筆記路徑／HANDOFF.md 不存在>（附你實際查的路徑）
+- 建議：打 `/setup` 完成接入；或告訴我正確路徑。
+- 📊 用量盤點提醒〔步驟 1-1 是 PENDING 才寫，格式同上〕
+```
+
+### 5. 停下等指示
+
+- 使用者在 `/ko` 後面**有帶任務**：核銷回報完接著處理該任務；session 有注入需求卡規則（`hooks/task-card.md`）時，先交需求卡，等使用者回「開始派工」再動手。
+- **沒帶任務**：核銷回報完停下，等使用者說「開始」或給新任務。不要自作主張開工。
+- 缺項版一律停下，即使後面帶了任務。
+
+## 為什麼要這樣設計（給執行模型的心法）
+
+- 「讀取規範與筆記」是不可觀察的內部狀態——沒有核銷，模型可能看過標題就自認讀完。核銷表＝把「讀了沒」變成可驗證的行為，對齊 `rules/TESTING.md` §1「驗收條件先行」。
+- 寫不出某檔的 3 個要點＝你沒讀懂那個檔，回去重讀，不要編。
+- 人工段行數進核銷表，是 40 行硬上限唯一的執行機制（不用 hook 擋寫入）；你不報，上限就形同虛設。
+- 不猜路徑的理由：猜錯會讀到舊筆記或別的專案的筆記，比沒讀更毒。

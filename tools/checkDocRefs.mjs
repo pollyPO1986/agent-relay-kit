@@ -1,0 +1,205 @@
+#!/usr/bin/env node
+// checkDocRefs — 文件引用機械檢查（保鮮 Phase 2 落地）
+// 三類檢查（皆純機械、report-only）：
+//   1. 路徑存在性：md 內 inline code 的相對路徑 → fs 驗存在
+//   2. npm script 名：`npm run <name>` → 對主 repo package.json scripts
+//   3. 版本一致性：主 repo CLAUDE.md 的「`pkg` vX.Y.x」條文 → node_modules 實裝
+// 個人工具、不入專案版控；語意判斷（狀態過期／雙源）仍歸 /audit-workflow。
+// 兩種跑法：
+//   專案模式：--repo <主repo> [--notes <筆記目錄>] [--workflow <agent-relay-kit>] [--allow <白名單清單檔>]（三類都檢）
+//   只掃制度 repo：--workflow <agent-relay-kit> [--allow <白名單清單檔>]（不給 --repo；CI 用）
+//     沒有專案可對照，所以只檢第 1 類，而且只檢「住在制度 repo 裡」的路徑（見 WORKFLOW_ONLY_PREFIXES）。
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+
+const USAGE = [
+  '用法：',
+  '  專案模式：node checkDocRefs.mjs --repo <主repo> [--notes <筆記目錄>] [--workflow <agent-relay-kit>] [--allow <白名單清單檔>]',
+  '  只掃制度 repo：node checkDocRefs.mjs --workflow <agent-relay-kit> [--allow <白名單清單檔>]',
+].join('\n')
+const { values: args } = parseArgs({
+  options: {
+    repo: { type: 'string' },
+    notes: { type: 'string' },
+    workflow: { type: 'string' },
+    allow: { type: 'string' },
+    help: { type: 'boolean' },
+  },
+})
+if (args.help || (!args.repo && !args.workflow)) {
+  console.log(USAGE)
+  process.exit(args.help ? 0 : 1)
+}
+if (!args.repo && args.notes) {
+  console.log('--notes 要搭配 --repo：筆記裡的路徑指向專案，沒有專案無從對照。\n' + USAGE)
+  process.exit(1)
+}
+
+const repoRoot = args.repo ? resolve(args.repo) : null
+const workflowRoot = args.workflow ? resolve(args.workflow) : null
+const workflowOnly = !repoRoot // 只掃制度 repo 自己
+const roots = [repoRoot, args.notes && resolve(args.notes), workflowRoot].filter(Boolean)
+
+// ---- 掃描對象收集 ----------------------------------------------------------
+// repo：CLAUDE.md＋docs/**；notes：根目錄 *.md＋decisions/（archive 排除）；
+// workflow：rules/＋projects/（若存在；個人層母本預設已不在本 repo）＋README（兩語系）＋docs/SETUP.md、docs/CONCEPTS.md（從 README 搬出的現行說明；docs/ 其餘屬留底、archive 排除）。
+function mdFilesUnder(dir, recursive = true) {
+  if (!existsSync(dir)) return []
+  const out = []
+  for (const name of readdirSync(dir)) {
+    if (name === 'archive' || name.startsWith('.')) continue
+    const p = join(dir, name)
+    const st = statSync(p)
+    if (st.isDirectory()) { if (recursive) out.push(...mdFilesUnder(p)) }
+    else if (name.endsWith('.md')) out.push(p)
+  }
+  return out
+}
+const targets = [
+  ...(repoRoot ? [join(repoRoot, 'CLAUDE.md'), ...mdFilesUnder(join(repoRoot, 'docs'))] : []),
+  ...(args.notes ? [...mdFilesUnder(resolve(args.notes), false), ...mdFilesUnder(join(resolve(args.notes), 'decisions'))] : []),
+  ...(workflowRoot
+    ? [join(workflowRoot, 'README.md'),
+       join(workflowRoot, 'README.en.md'),
+       join(workflowRoot, 'docs', 'SETUP.md'),
+       join(workflowRoot, 'docs', 'CONCEPTS.md'),
+       ...mdFilesUnder(join(workflowRoot, 'rules')),
+       ...mdFilesUnder(join(workflowRoot, 'projects'))]
+    : []),
+].filter((p) => existsSync(p))
+
+// ---- 共用：逐行迭代，跳過「變更紀錄」段以後（歷史級）與 fenced code block ----
+function* liveLines(text) {
+  let inFence = false
+  let inHistory = false
+  const lines = text.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^```/.test(line.trim())) inFence = !inFence
+    if (/^#{2,}\s.*(變更紀錄|Changelog)/i.test(line)) inHistory = true
+    if (inFence || inHistory) continue
+    yield [i + 1, line]
+  }
+}
+
+const findings = []
+const report = (file, lineNo, rule, hit) => findings.push(`${file}:${lineNo}｜${rule}｜${hit}`)
+
+// ---- 檢查 1：路徑存在性 ----------------------------------------------------
+// 只認「已知專案頂層目錄開頭」的 inline code token，避開套件名（@scope/pkg）與 URL。
+const PATH_PREFIXES = /^(docs|server|app|shared|scripts|tests|public|rules|projects|skills|tools|decisions|archive|front-end|full-stack|\.claude|\.scratch)\//
+// 只掃制度 repo 時：只檢住在制度 repo 裡的頂層目錄；其餘前綴（app/、.claude/、scripts/…）指向使用者的專案，沒有專案可對照，不檢。
+// hooks/、templates/、agents/ 只在這個模式檢；專案模式的 PATH_PREFIXES 不含它們（專案文件裡同名開頭的路徑不一定指制度 repo）。
+const WORKFLOW_ONLY_PREFIXES = /^(docs|rules|skills|tools|hooks|templates|agents)\//
+const looksDynamic = (t) => /[*{}<>$〔【]/.test(t) || /<[^>]+>/.test(t) || /feature-X/.test(t)
+// 否定語境：該行在講「已刪／已移除／被取代」的東西，路徑不存在＝正解、非過期
+const NEGATIVE_CONTEXT = /取代|已刪|刪除|不搬|移除|退役|作廢|已不存在|已凍結|撤|移到|已移/
+// 白名單：人工判別後登記的已知誤中。核心只放跟專案無關的條目；
+// 專案專屬的（教學範例的假想檔、跨 repo 引用、歷史引用）放清單檔，用 --allow 帶入（格式見 readAllowFile）。
+const ALLOW = new Set([
+  '.claude/agents/', // MODEL_DISPATCH §3 講的是 Claude Code 會 watch 的兩個 scope，非宣稱本專案有此目錄
+  ...readAllowFile(args.allow),
+])
+// readAllowFile <路徑>：一行一個 token（照文件裡 inline code 的原樣）；# 開頭整行為註解，token 後「  # 」之後為註解。
+function readAllowFile(path) {
+  if (!path) return []
+  return readFileSync(resolve(path), 'utf8')
+    .split('\n')
+    .map((l) => l.replace(/\s+#\s.*$/, '').trim())
+    .filter((l) => l && !l.startsWith('#'))
+}
+// 刻意不入版控的目錄：issue 依 docs/agents/issue-tracker.md 放 .scratch/，檔案不存在屬正常
+// 專案模式：`rules/` 是指向制度 repo 的指標，不在專案 repo 裡，略過。只掃制度 repo 時 `rules/` 就在本 repo，要檢。
+const SKIP_PREFIXES = workflowOnly
+  ? /^(\.scratch\/|\.claude\/rules|projects\/)/
+  : /^(\.scratch\/|rules\/?|\.claude\/rules|projects\/)/
+const CONVENTION_DIRS = /^(server\/routes|shared\/types|app\/middleware)\/?$/ // Nuxt 慣例目錄，專案尚未建立屬正常
+// 以檔名前綴命中：`docs/adr/0004` 這種只寫編號的引用，對應實體是 0004-<slug>.md
+function prefixHit(root, clean) {
+  const dir = join(root, dirname(clean))
+  const base = basename(clean)
+  if (!base || !existsSync(dir)) return false
+  try {
+    return readdirSync(dir).some((f) => f.startsWith(base + '-'))
+  } catch {
+    return false
+  }
+}
+function checkPaths(file, text) {
+  for (const [lineNo, line] of liveLines(text)) {
+    if (NEGATIVE_CONTEXT.test(line)) continue
+    for (const m of line.matchAll(/`([^`\s]+)`/g)) {
+      const token = m[1]
+      if (!(workflowOnly ? WORKFLOW_ONLY_PREFIXES : PATH_PREFIXES).test(token) || looksDynamic(token)) continue
+      if (ALLOW.has(token) || CONVENTION_DIRS.test(token) || SKIP_PREFIXES.test(token)) continue
+      const clean = token
+        .replace(/[),.:;]+$/, '')
+        .replace(/:\d+([,-]\d+)*$/, '') // 行號引用（file.ts:45-51、file.ts:335,341-344）
+        .replace(/\/$/, '')
+      const bases = [...roots, join(repoRoot ?? workflowRoot, 'docs'), dirname(file)] // 基底：各 root＋docs/（docs 相對引用慣例；只掃制度 repo 時用制度 repo 的 docs/）＋檔案所在目錄
+      const found = bases.some(
+        (r) => existsSync(join(r, clean)) || existsSync(join(r, clean + '.md')) || prefixHit(r, clean)
+      )
+      if (!found) report(file, lineNo, '路徑不存在', token)
+    }
+  }
+}
+
+// ---- 檢查 2：npm script 名（只在專案模式跑：要對主 repo 的 package.json） ----
+const pkgJson = repoRoot ? JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) : {}
+const scriptNames = new Set(Object.keys(pkgJson.scripts ?? {}))
+function checkNpmScripts(file, text) {
+  for (const [lineNo, line] of liveLines(text)) {
+    for (const m of line.matchAll(/npm run ([\w:.-]+)/g)) {
+      if (!scriptNames.has(m[1])) report(file, lineNo, 'npm script 不存在', `npm run ${m[1]}`)
+    }
+  }
+}
+
+// ---- 檢查 3：版本一致性（只掃主 repo CLAUDE.md） ---------------------------
+// 樣式：`pkg` vX.Y.x／`pkg` vX.x；顯示名 → npm 套件名對照表。
+const NAME_MAP = new Map(Object.entries({
+  Nuxt: 'nuxt', Vue: 'vue', Zod: 'zod', 'Vue Router': 'vue-router',
+  Tailwind: 'tailwindcss', 'Dart Sass': 'sass', nitropack: 'nitropack', Vitest: 'vitest',
+}))
+function installedVersion(pkg) {
+  const p = join(repoRoot, 'node_modules', pkg, 'package.json')
+  return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')).version : null
+}
+function checkVersions() {
+  const file = join(repoRoot, 'CLAUDE.md')
+  const text = readFileSync(file, 'utf8')
+  for (const [lineNo, line] of liveLines(text)) {
+    // `@scope/pkg` v1.2.x 或 顯示名 v1.2.x／v1.x
+    for (const m of line.matchAll(/(?:`([@\w/-]+)`|(\b[A-Z][\w ]*?))\s+v(\d+)(?:\.(\d+))?\.x/g)) {
+      const raw = m[1] ?? m[2]?.trim()
+      if (!raw) continue
+      const pkg = m[1] ?? NAME_MAP.get(raw)
+      if (!pkg) continue
+      const actual = installedVersion(pkg)
+      if (!actual) continue // 未安裝（如顯示名誤中）→ 不判
+      const [maj, min] = actual.split('.')
+      const wantMaj = m[3], wantMin = m[4]
+      if (maj !== wantMaj || (wantMin !== undefined && min !== wantMin)) {
+        report(file, lineNo, '版本條文≠實裝', `${pkg} 條文 v${wantMaj}${wantMin !== undefined ? '.' + wantMin : ''}.x／實裝 ${actual}`)
+      }
+    }
+  }
+}
+
+// ---- 執行 ------------------------------------------------------------------
+for (const file of targets) {
+  const text = readFileSync(file, 'utf8')
+  checkPaths(file, text)
+  if (!workflowOnly) checkNpmScripts(file, text)
+}
+if (!workflowOnly) checkVersions()
+
+const mode = workflowOnly ? '；只掃制度 repo：只檢路徑' : ''
+if (findings.length) {
+  console.log(findings.join('\n'))
+  console.log(`\ncheck:doc-refs — ${findings.length} 筆待確認（report-only；歷史引用誤中請人工判別${mode}）`)
+  process.exit(1)
+}
+console.log(`check:doc-refs — 全部通過（掃描 ${targets.length} 檔${mode}）`)

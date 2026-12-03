@@ -1,0 +1,42 @@
+name: 問題回報 / Problem report
+description: 安裝、佈署或制度檔用起來有問題 / Something in setup, deployment, or the rule files does not work as documented
+title: "[問題 / Problem] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        這個 repo 只收問題回報，不收功能建議與 pull request。貼內容前請先拿掉 token、密碼、私人路徑與公司資訊。
+        This repo accepts problem reports only, not feature requests or pull requests. Remove tokens, passwords, private paths, and company information before pasting anything.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 發生了什麼 / What happened
+      description: 實際看到的結果，有錯誤訊息請原文貼上 / What you actually saw; paste error messages as-is
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重現步驟 / Steps to reproduce
+      description: 照哪份文件的哪一步、跑了什麼指令 / Which document and step you followed, and the exact commands you ran
+      placeholder: |
+        1. ./bootstrap.sh my-app ~/projects/my-app
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期結果 / Expected result
+      description: 照文件應該發生什麼 / What the documentation says should happen
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 環境 / Environment
+      description: macOS 版本、`claude --version` 的輸出 / macOS version and the output of `claude --version`
+      placeholder: macOS 15.6, Claude Code 2.1.332
+    validations:
+      required: true

@@ -1,0 +1,12 @@
+# Node rules:
+## Dependency directory
+node_modules
+
+# 系統檔
+.DS_Store
+
+# 備份資料不入版控
+*.bak-*
+
+# 個人設定
+.claude

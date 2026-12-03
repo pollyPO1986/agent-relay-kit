@@ -1,0 +1,133 @@
+# hooks/ — HANDOFF 自動快照與壓縮後提醒（筆記模組的 hooks）＋需求卡注入＋開場機密掃描＋Bash 指令守門
+
+> **這份檔案是什麼**：`hooks/` 底下 HANDOFF 三支腳本的用途、設計緣由、為什麼是兩支、怎麼開關與驗收（§1–§5）；需求卡注入 hook 見 §6、開場機密掃描見 §7、Bash 指令守門見 §8。
+> **寫給誰**：日後想知道「這些 hook 在幹嘛、能不能拆」的人（含較弱模型）。
+> **權威分工**：HANDOFF 的格式與硬規則住 `rules/COLLABORATION_PROTOCOLS.md` §3；hook 的掛載設定住
+> `user-settings-fragment.json`（鏡像）與 `~/.claude/settings.json`（live）；本檔只講「為什麼這樣設計」。
+> **緣起**：使用者問「context 壓縮前的處理要怎麼做」，查官方 hooks 文件後定案、實作。
+
+## 1. 要解決的問題：換窗靠人記得
+
+session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份摘要，而 `HANDOFF.md` 還停在上一次收尾的內容。
+這時沒人想到要補寫換窗，剛才那段工作的現況就只活在摘要裡，session 一關就沒了。
+歷史上 🔔 段長到 222 行，一部分就是「怕漏而不敢刪」的結果。
+
+解法：把「壓縮」這個事件本身變成機械觸發點——**壓縮時機器先把現場抄下來，醒來時先去看那張紙，不靠人記得。**
+
+## 2. 為什麼是兩支，不是一支
+
+壓縮有「剛完成」與「新 context 開場」兩個時間點，各自只能做一件事（官方 hooks 文件查證）：
+
+| 時間點 | hook 事件 | 它能拿到什麼 | 它做不到什麼 | 所以用來做 |
+| --- | --- | --- | --- | --- |
+| 壓縮剛完成 | `PostCompact`（matcher `manual`／`auto`） | stdin 有 `compact_summary`＝壓縮產生的摘要全文 | stdout **不進** context，無法提醒模型 | **寫檔**：摘要原樣寫進 HANDOFF 底部「⚙️ 自動快照」段，只留最新一份 |
+| 壓縮後新 context 開場 | `SessionStart`（matcher `compact`） | 可把一行純文字 stdout **注入**模型 context | 拿不到摘要內容 | **提醒**：「你剛被壓縮過，先 Read HANDOFF 並回報核銷再繼續」 |
+
+一支負責留底、一支負責叫醒，缺一邊都不完整。
+
+**為什麼不用 PreCompact**：它收到的是 `transcript_path`，沒有摘要；stdout 不進 context；exit 2 還會**阻止壓縮**（自動壓縮時可能讓 context 失控）。解析 transcript JSONL 官方明言格式不穩定、寫入有延遲。所以不用。
+
+## 3. 三支腳本
+
+| 檔 | 事件 | 做什麼 |
+| --- | --- | --- |
+| `handoff-locate.sh` | （被另兩支 source） | 三跳定位 HANDOFF：①`git worktree list` 第一行＝主 checkout → ②專案 root `CLAUDE.md` 的 `@~/.claude/personal/<專案名>.md` 取專案名 → ③個人層 `setup:notes_dir=` 行取筆記目錄 → `<notes_dir>/HANDOFF.md`。**任一跳失敗＝靜默 exit 0**，不報錯、不建檔。 |
+| `handoff-autosnapshot.sh` | `PostCompact` | 只替換 `<!-- handoff:auto:start -->`～`<!-- handoff:auto:end -->` 之間：第一行 `> 自動快照：<ISO 時間>・trigger=<manual\|auto>・session=<前 8 碼>`，空一行，接摘要全文。人工段一個位元不動；先寫暫存檔再 `mv` 原子覆蓋。 |
+| `handoff-remind.sh` | `SessionStart`（`compact`） | HANDOFF 存在就 stdout 一行：「⚙️ context 剛壓縮過。繼續前先用 Read 讀 <絕對路徑> 並回報核銷（人工段優先、自動快照段次之）」。 |
+
+「靜默退出」是刻意的：沒接筆記模組的專案、還沒跑 `/setup` 的機器、不論選哪個筆記 profile 都一樣零影響；順序顛倒（先合併 hooks 再 `/setup`）也不會壞。
+
+## 4. 跟其他機制的關係
+
+- **跟自動壓縮開關**：使用者層 `autoCompactEnabled: false` 只擋自動觸發，手動 `/compact` 仍會觸發這兩支；若日後設定漂了、自動壓縮又開了，它們就是安全網。
+- **跟 `/ko` 與 40 行上限**：自動快照段是機器寫的，**不算在人工段 40 行內**、也不取代人工段。它是「壓縮當下的現場紀錄」，人工段才是收尾時整理過的版本；`/ko` 讀 HANDOFF 時人工段優先、自動快照段次之。
+- **跟多 session**：hook 只寫自動快照段、不碰人工段與戳記，所以不受協定 §5-1「落帳 session」限制；兩個 session 都壓縮時，自動快照段只留最後一份——這是可接受的，它本來就是點時快照。
+
+## 5. 開關與新機
+
+- **掛載**：`user-settings-fragment.json` 的 `hooks.PostCompact` 與 `hooks.SessionStart` 兩段（command＝`"$HOME/.claude/workflow-hooks/<腳本>"`；`~/.claude/workflow-hooks` 是 `bootstrap.sh` 佈署的 symlink、指向本目錄，所以 repo 放在哪台機器、哪個路徑都不用改 command。早期硬編本機絕對路徑，換一台機器就全數失效）。合併進 `~/.claude/settings.json` 後**開新 session 才生效**（`rules/KNOWN_ISSUES.md` §1）。
+- **不想要**：刪掉 `hooks.PostCompact` 整段，以及 `hooks.SessionStart` 裡 `matcher: "compact"` 那一組（`handoff-remind.sh`）即可；`SessionStart` 的 `startup|resume|clear` 那組是需求卡（§6）與密鑰掃描（§7），不要一起刪。HANDOFF 的自動快照段留空，其餘制度照常。
+- **驗收**：在該專案開一個拋棄式新 session，聊兩句後打 `/compact`，看 ①HANDOFF 底部出現 `> 自動快照：…trigger=manual` 加摘要 ②壓縮後模型第一句去讀 HANDOFF 並回報核銷。
+- **離線測試配方**（不開 Claude）：複製 HANDOFF 到 scratchpad，`HANDOFF_OVERRIDE=<複本> hooks/handoff-autosnapshot.sh`，stdin 餵一行 JSON（`printf '%s' '{"session_id":"x","cwd":"<主 repo>","hook_event_name":"PostCompact","trigger":"manual","compact_summary":"測試"}'`，⚠️ 用 `%s` 不要讓 printf 轉義）。
+
+## 6. 需求卡注入（`task-card-session.sh`＋`task-card.md`）
+
+> 跟 §1–§5 的 HANDOFF 模組無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
+
+- **要解決的問題**：派工前使用者與 agent 認知有落差；規則只寫在 `CLAUDE.md` 時，長對話中會被淡忘，也只對單一 repo 生效。
+- **做法**（全域，掛 `~/.claude/settings.json`；兩事件的 plain-text stdout 都會注入 context，官方 hooks 文件查證）：
+
+  兩事件掛**同一支** `task-card-session.sh`，腳本依 stdin 的 `hook_event_name` 分流：
+
+  | 事件 | 注入什麼 |
+  | --- | --- |
+  | `SessionStart`（matcher `startup\|resume\|clear`） | `task-card.md` 全文一次 |
+  | `UserPromptSubmit` | 至多兩行：①「📋 新任務先交需求卡，格式見 <task-card.md 絕對路徑>」②語言提醒（見下方「語言提醒」） |
+
+- **為什麼分兩種注入量**：每輪注入全文太耗 token（使用者拍板）；開場給全文、每輪一行提醒，淡忘時模型可照路徑 Read 全文。
+- **為什麼一支腳本**：兩段做的是同一件事（印模板，只差全文或一行），共用「模板在哪、jq 檢查、讀 stdin」；收成一支讓模板位置只住一處（使用者拍板）。對照 §2：handoff 拆兩支是因為兩段邏輯完全不同（寫檔 vs 提醒）。未知或缺 `hook_event_name`＝無輸出。
+- **為什麼不含 `compact`**：壓縮後 `handoff-remind.sh` 已注入「先讀 HANDOFF」，不疊加兩份開場注入；腳本內也再檢查 `source`，matcher 漂了仍不會疊。壓縮後全文可能不在 context，靠每輪那一行提醒＋路徑補位。
+- **單一資料源**：需求卡規則全文只住 `task-card.md`；改規則改那裡，腳本不用動。`CLAUDE.md` 該節只留指標。
+- **與派工的關係**：卡片的「目標／完成的樣子」＝`rules/DELEGATION_TEMPLATES.md` 三件套的前兩件（目標動機／驗收條件），流程位置見 `rules/SESSION_LOOP.md` §1–§2。
+- **不注入需求卡那行**（`UserPromptSubmit`）：開頭是「開始派工」「不要派工」「先放著」（後面接補充也算）、`/` 開頭的 slash command、空訊息。「新任務 vs 追問」hook 判斷不了，寫在 `task-card.md` 開頭交給模型判斷。
+- **語言提醒**（`UserPromptSubmit` 第二行）：
+  - 要解決的問題：語言規則只住全域個人層 `_global.md`，在 session 開頭載入一次；長 session 後段、長段工具作業之後寫結構化回報（表格、條列）時，模型曾整則滑成英文。
+  - 何時印：除了空訊息，**每則都印**，不套用上面需求卡的略過規則——「開始派工」、slash command 之後正好是長段作業，最容易滑掉。
+  - 印什麼：讀 `~/.claude/personal/_global.md` 的 `setup:language`（`/setup` 寫入）。`zh-TW`＝「🌐 全程使用正體中文（台灣）回覆，表格、條列、工具作業後的回報也一樣；若你正用英文，立即切回。」；其他代碼＝`🌐 Always reply in <代碼> (setup:language).`；值是 `TODO`、檔案讀不到、死連結＝不印。
+  - 為什麼跟需求卡同一支：不用改 `settings.json`；代價是關掉需求卡（刪 `UserPromptSubmit` 段）時，語言提醒也一起關。
+  - 每次執行都重讀 `_global.md`，改設定或改腳本都不用重開 session。
+- **限制**：只保證「每輪都注入」，不保證模型照做。要硬擋改檔得另加 `PreToolUse` 閘門（狀態檔記「未放行」→ 擋 Edit／Write），代價是每則非放行訊息都會重新上鎖；決議先不做，觀察一陣子再評估。
+- **路徑**：模板以腳本所在目錄定位，**不用 `CLAUDE_PROJECT_DIR`**（全域 hook 在別的專案跑時，那會指向別的 repo）。
+- **開關**：刪掉 `settings.json` 的 `hooks.UserPromptSubmit` 段＋`hooks.SessionStart` 裡 matcher `startup|resume|clear` 那組即可（語言提醒會一起關）；合併後開新 session 才生效。
+- **離線測試**：
+  - `printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"幫我寫登入頁"}' | hooks/task-card-session.sh` 應印需求卡一行＋語言提醒一行；prompt 換成 `開始派工`、`/ko` 應只印語言提醒；空字串應無輸出。
+  - 語言提醒的「不印」情境用假 HOME 測：`HOME=<暫存目錄> hooks/task-card-session.sh`，暫存目錄的 `.claude/personal/_global.md` 分別放 `setup:language=TODO`、不建檔、建成死連結，三種都應只印需求卡那行。
+  - `printf '%s' '{"hook_event_name":"SessionStart","source":"startup"}' | hooks/task-card-session.sh` 應印全文；`source` 換成 `compact` 應無輸出。
+
+## 7. 開場機密掃描（`secret-scan-session.sh`）
+
+> 跟 §1–§6 無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
+
+- **要解決的問題**：使用者選「Yes, and don't ask again」時，指令規則會寫進 `settings.local.json`；指令若帶 token／密碼就變明文（機制與處置的權威＝`rules/KNOWN_ISSUES.md` §1「settings 明文機密」；預防規則＝`rules/LOCAL_TOOLBOX.md` §2）。
+- **做法**：掛 `SessionStart`（matcher `startup|resume|clear`，與需求卡同一組），掃三個檔：`~/.claude/settings.json`、專案主 checkout 的 `.claude/settings.json` 與 `.claude/settings.local.json`。主 checkout 用 `git rev-parse --git-common-dir` 求（官方：rule 存在 repo root、經 worktree 解析回主 checkout）；不在 git repo 改掃 cwd 下同名檔。
+- **輸出**：乾淨＝零輸出（不吃 token）；命中＝注入「檔案 第 N 行：疑似 <類型>」＋處置指標。**只取行號、絕不印命中內容**——警告本身不能把機密再帶進 context／transcript。
+- **為什麼是 SessionStart**：plain-text stdout 會進模型 context，模型會轉告使用者並協助處置；一個 session 只跑一次、實測 0.2–0.4 秒。其他事件不採用的理由見 `rules/KNOWN_ISSUES.md` §1 該條末項。
+- **為什麼不含 `compact`**：壓縮不新增落檔來源，開場掃過即可；腳本內也再檢查 `source`。
+- **手動全掃**：`hooks/secret-scan-session.sh --all`——家目錄 5 層內全部 `.claude/settings*.json`，不讀 stdin、不需 jq，結尾印「N 個 settings 檔，零命中」或命中清單；`/audit-workflow` workflow scope 會跑。hook 不做全掃：實測 1.4–2.8 秒，每次開場都付不值得。
+- **單一資料源**：正則清單只住腳本內 `PATTERNS`（`類型|ERE` 一行一類）；hook 與 `--all` 共用。新增類型先跑下方離線測試的正反樣本。
+- **開關**：刪掉 `settings.json` `hooks.SessionStart` 裡 `startup|resume|clear` 那組的這支 command 即可；改完開新 session 才生效。
+- **離線測試**（scratchpad 內做，假 token 用拼接產生、不寫真值）：
+  - 建假 `HOME/.claude/settings.json`（反樣本：`Bearer $TOKEN`、`_authToken=${NPM_TOKEN}`、`ssh://git@…`、`http://localhost:3000`、長檔名含 `sk-`）與假 repo 的 `.claude/settings.local.json`（每類一行正樣本），`git init` 後再 `git worktree add` 一個。
+  - `printf '%s' '{"source":"startup","cwd":"<假 repo 或 worktree>"}' | HOME=<假 HOME> hooks/secret-scan-session.sh` 應逐類命中且輸出不含任何假 token 值；`source` 換 `compact`、空 stdin、壞 JSON、`PATH=/bin`（無 jq）皆應無輸出、exit 0。
+  - 實測：9 類正樣本全中、反樣本零誤判、真實環境全數零命中。
+
+## 8. Bash 指令守門（`bash-guard.sh`）
+
+> 跟 §1–§7 無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
+
+- **要解決的問題**：`rules/LOCAL_TOOLBOX.md` §2 的兩條禁令（裸呼叫 python、`sed -i`／`perl -i` 就地改檔）只寫成文字時，模型不覺得這是「工具選擇」問題，照樣用。這支是第二道防線，第一道仍是禁令本身。
+- **做法**：掛 `PreToolUse`（matcher `Bash`），讀 stdin 的 `tool_input.command` 比對三條正則，命中就 exit 2 擋下，stderr 的訊息回饋給模型（含替代做法）。三條規則：
+  - python：只比對指令起始位置（行首、`|` `;` `&` `` ` `` `$(` 之後）的 `python`／`python3` token。
+  - sed：`-i`、`-i.bak`、`-ni`、`-e … -i`、`--in-place`，含 `gsed`。
+  - perl：`-i`、`-pi`、`-lpi`、`-i.bak`；只認可叢集在 `i` 前面的無參數開關，避免 `-Mstrict` 誤中。
+  - sed／perl 的指令位置比 python 寬：另含 `xargs`、`find -exec`、`bash -c "…"`、前綴 `env`／`command`／`exec`／`sudo`／`nice`、絕對路徑（`/usr/bin/sed`）。
+- **已知誤擋**：引號內含 `|` 再接 `sed -i`（如 `grep -E 'a|sed -i'`）；heredoc 某一行以 `python` 或 `sed -i` 開頭（grep 逐行比對，行首即指令位置）；sed 腳本內容含「空白 -i」。被擋就改寫指令，例：改用 `grep -F`、改用 Write 工具建檔。
+- **已知漏擋**：把指令寫進腳本檔再執行、`eval`、變數展開組出的指令。
+- **不攔 `node -e`**：常用於唯讀（讀版號、解析 JSON），分不出是否在改檔。
+- **故障放行**：jq 不在、stdin 空、解析失敗＝exit 0。守門壞掉不能卡住所有 Bash 指令。
+- **手動測試**：`printf '%s' '{"tool_input":{"command":"sed -i x f"}}' | hooks/bash-guard.sh; echo $?`，擋下＝2、放行＝0。改正則時，上面「擋」「不擋」各舉的例子都要重跑一次。
+- **開關**：刪掉 `settings.json` `hooks.PreToolUse` 裡 matcher `Bash` 那組的這支 command；改完開新 session 才生效。
+
+## 變更紀錄
+
+| 日期 | 異動 |
+| --- | --- |
+| 2026-11-02 | 初版：三支腳本落地＋本說明。 |
+| 2026-11-06 | 新增 §6 需求卡注入 hook（`task-card-reminder.sh`＋`task-card.md`）。同日改制：拆成 SessionStart 全文一次＋UserPromptSubmit 一行提醒（新增 `task-card-session.sh`）。同日再收斂：兩事件合併為一支 `task-card-session.sh`（依 `hook_event_name` 分流），刪除 `task-card-reminder.sh`。 |
+| 2026-11-10 | 新增 §7 開場機密掃描 hook（`secret-scan-session.sh`；資安提案 H 段拍板 A 案＝SessionStart 窄掃，`--all` 手動全掃）。 |
+| 2026-11-18 | 新增 §8 Bash 指令守門 hook（`bash-guard.sh`）：原本寫在 settings 的 python 攔截 inline command 搬進腳本（正則不變，新舊 10 案判定一致），新增 `sed -i`／`perl -i` 就地改檔攔截；上線前實測 54 案全過（測試檔依使用者決定不留 repo）。 |
+| 2026-11-19 | §6 `UserPromptSubmit` 加語言提醒（讀 `setup:language`，除空訊息外每則都印，不套用需求卡略過規則）。緣起：作者電商專案的窗兩次在長 session 後段整則回覆變英文；語言規則副本先前已收斂到只剩 `_global.md` 一處、只在開場載入一次（與英文回覆的因果未證實）。 |
+| 2026-11-24 | 內文日期瘦身（CODING_STYLE §6-1）：修改足跡標籤（〔…立／增訂／定〕）刪除；正反例與實證留事件、刪日期；查證錨點留出處與版本號、刪日期；只剩歷史的子句刪除。 |
+| 2026-11-30 | 保鮮掃描修正：標題與檔頭簡介補上 §7、§8；§5「不想要」那句的密鑰掃描節號改成 §7。 |
+| 2026-11-30 | 保鮮掃描修正：§7 離線測試的實測紀錄拿掉「11 檔」檔案數（會隨環境變），改寫「全數零命中」。 |
+| 2026-12-02 | `task-card.md` 補回「開始派工」時怎麼解讀「要你決定」：寫「無」直接照卡片做、有題目沒作答照建議、針對某題作答就照答案，例外：不可逆的題（刪除、覆寫、🔴 級異動）只回「開始派工」不算數，要單獨再問。緣起：公開化清單留的坑，使用者當次拍板。 |

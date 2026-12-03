@@ -1,0 +1,20 @@
+# Markdown 格式檢查：只檢查、不改檔。規則開關與關掉的理由都寫在 repo 根目錄的 .markdownlint-cli2.jsonc。
+# 這道檢查只對本 repo 的文件執行；bootstrap.sh 不會把它佈署到使用者的專案。
+name: markdown-lint
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  markdownlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DavidAnson/markdownlint-cli2-action@v25
+        with:
+          globs: '**/*.md'

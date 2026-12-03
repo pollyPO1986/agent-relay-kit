@@ -1,0 +1,84 @@
+---
+name: setup
+description: 接入專案的問答入口（Setup）——第一次在這台機器用時問回覆語言（寫全域個人層 _global.md），每個專案第一次用時問筆記 profile（從 ~/.claude/skills/notes-* 列選）、筆記位置、進不進版控（寫專案個人層），然後建 HANDOFF.md，再照所選 profile 的骨架範本建其餘檔。舊設定 setup:mode= 會提議轉成 profile。已設定過再打只回報現況、不重問。使用者跑完 bootstrap.sh 後、或在新專案第一次開 session 時打 /setup。
+---
+
+# /setup — 接入專案（Setup，問答＋寫個人層＋建筆記骨架）
+
+> **這份 skill 是什麼**：所有「要問使用者才知道」的接入題集中在這裡問一次；`/ko` 之後永遠不問。
+> 母本在 `agent-relay-kit/skills/setup/`（symlink 佈署到 `~/.claude/skills/setup`）。
+> **它寫什麼**：①`~/.claude/personal/_global.md` 的語言 ②`~/.claude/personal/<專案名>.md` 的
+> `setup:notes_profile`／`setup:notes_dir`／`setup:notes_vcs` 三行＋§5 外部筆記條目 ③筆記目錄、`HANDOFF.md`，以及所選 profile 列的骨架。
+> **它不寫什麼**：專案 repo 的任何檔（含 root `CLAUDE.md` 的 import 行——那是入版控的，請使用者自己加）；
+> profile 的骨架內容（照該 profile skill 的「骨架範本」節，不在這裡重寫）。
+> **問答工具**：用 `AskUserQuestion`。若本 session 內它不可用，把題目與選項列在回覆裡、停下等文字回答，不要自己選。
+
+## 第 0 步：開場與定位（還沒知道語言，第一句中英雙語）
+
+- 第一句固定：「/setup：接入專案設定。Setting up this project; I will ask a few questions first.」
+- 定位專案名：讀專案 root `CLAUDE.md` 末行 `@~/.claude/personal/<專案名>.md`，取 `<專案名>`。
+  - **沒有這行→停**，回覆：「專案 CLAUDE.md 末行需要加 `@~/.claude/personal/<專案名>.md`（入版控、同事機器沒這檔會靜默略過）。加好後再打 /setup。」`<專案名>` 用 repo 目錄名建議。不代改專案 repo。
+- 主 checkout 路徑：`git worktree list` 的**第一行**（不要用 cwd 推算，你可能在 worktree 裡）。
+
+## 第 1 步：全域題（每台機器一次）
+
+Read `~/.claude/personal/_global.md`：
+
+- 檔不存在→停，回覆「請先在 agent-relay-kit 跑 `./bootstrap.sh <專案名> <主 repo 路徑>`」。
+- 含 `setup:language=TODO` 行（檔頂「機器可讀設定」區塊內的純文字行）→問一題（AskUserQuestion）：
+  - **回覆語言**：正體中文（台灣）／English／其他（Other 填語言名）。無預設。
+- 寫入（Edit；若該檔是 symlink 被拒寫→用 `readlink` 查出母本路徑、印給使用者請他改，不要用 Bash 繞過）：
+  - `setup:language=TODO`（檔頂「機器可讀設定」區塊內的純文字行） → `setup:language=<代碼，如 zh-TW／en>`
+  - 「語言硬規則」節那行 → 用所選語言寫一句硬規則（正體中文＝「全程使用正體中文（台灣）回覆；若你正用英文，立即切回。」；English＝「Reply in English throughout.」；其他照樣式寫）。
+- 語言已填→跳過本步，之後都用它回覆。
+- 檔內若還有舊的 `setup:default_mode=` 行：**不動它**，在第 4 步回報裡加一行「全域層有已停用的 `setup:default_mode` 行，可手動刪除」。
+
+## 第 2 步：專案題（每專案一次）
+
+Read `~/.claude/personal/<專案名>.md`：
+
+- 檔不存在→停，回覆同第 1 步的 bootstrap 提示。
+- **舊設定相容**：有 `setup:mode=` 行、沒有 `setup:notes_profile=` 行→只問一題（AskUserQuestion），使用者同意才改，不自動改：
+  - 對應：`lite`→`notes-lite`；`full`→`notes-topics`（說明「舊 full 結構最接近的完整架構；只改設定行，不搬動舊檔」）；`inherit`→`notes-lite`。
+  - 選項：①照上面對應改（Recommended）②改選其他 profile（再列下方 profile 選單）③先不改（第 4 步回報標「未轉換」）。
+  - 改法：把 `setup:mode=...` 那行**換成** `setup:notes_profile=<名>`（同一行位置，不保留舊行）。不動 `setup:notes_dir`／`setup:notes_vcs`。
+  - **選的是照對應表的 profile（選項①）**→不動筆記目錄任何檔，跳到第 4 步。
+  - **選了別的 profile（選項②，例 lite 改選 notes-topics）**→再問一題：「要不要照 `<新 profile>` 的骨架範本補建缺少的檔？已存在的檔不覆蓋、不搬動、不改內容」（①補建（Recommended）②先不建，第 4 步回報標「骨架未建」）。
+    - 選補建→照第 3 步第 4 點建檔，逐檔先 `ls` 判斷，**已存在就略過並記下檔名**。`HANDOFF.md` 一律不動：它的戳記與「待辦」段如果跟新 profile 不合，只在第 4 步回報裡列出差異（例：「HANDOFF 仍有待辦段，notes-topics 的待辦住 PRODUCT_BACKLOG，請手動搬」），不代搬。
+    - 補建只是建空骨架，**不是遷移**：舊筆記內容要不要搬進新結構，是另一件事，要使用者拍板。
+- `setup:notes_dir` 已是絕對路徑且 `setup:notes_profile` 已填→跳到第 4 步（現況回報）。
+- `setup:notes_dir` 已是絕對路徑、但 `setup:notes_profile` 缺或是 `TODO`→只問下方第 1 題，寫入那一行；所選 profile 的骨架不只 HANDOFF 時，接著問上面「舊設定相容」的補建題（規則相同：已存在不覆蓋、HANDOFF 不動），然後跳到第 4 步。
+- 否則問三題（一次問完）：
+  1. **筆記 profile**：Bash `ls -d ~/.claude/skills/notes-*/` 列出所有 profile，逐支 Read `SKILL.md` frontmatter 的 `description`，用它當選項說明。
+     - `notes-lite` 標 Recommended，排第一。
+     - 超過 4 支時：列 notes-lite、notes-topics 與另一支，其餘請使用者用 Other 填 skill 名。
+     - 一支都掃不到→停，回覆「`~/.claude/skills/` 沒有 `notes-*` profile，請在 agent-relay-kit 重跑 `./bootstrap.sh`」。
+  2. **筆記位置**（判準與代價的權威＝`rules/NOTES_ARCHITECTURE.md` §2-1）：①與主 checkout 同層 `<主 checkout 的上一層>/<專案名>-note/`（預設）②專案根目錄內 `<主 checkout>/<專案名>-note/`（明講代價：worktree 看不到、專案工具可能掃到）③自訂上層目錄（Other 填絕對路徑）：使用者填的是**上層目錄**，筆記目錄＝`<填的路徑>/<專案名>-note/`，一律在底下多建這一層，不要直接用填的路徑當筆記目錄（多個專案共用同一個上層時才不會混在一起）。例：填 `<home>/notes` → `setup:notes_dir=<home>/notes/<專案名>-note`。填的路徑末段已經是 `<專案名>-note` 時不重複加。
+  3. **進不進版控**：否（預設）／是（筆記目錄自己 `git init` 成獨立 repo，不掛進專案 repo）。
+- 使用者沒明確回答就用預設值，不追問第二次。
+
+## 第 3 步：寫檔（依序；任何一步失敗→列「已完成／未完成」清單、不回滾、停下）
+
+1. 專案個人層（Edit）：`setup:notes_profile`、`setup:notes_dir`（絕對路徑）、`setup:notes_vcs` 三行；§5「外部筆記」條目寫人讀版（路徑＋是否進版控＋profile）；§0「主 repo 絕對路徑」填主 checkout。symlink 被拒寫→印母本路徑請使用者改。
+2. 筆記目錄：`mkdir -p <notes_dir>`。若路徑落在**另一個 git repo 的工作樹內**（`git -C <notes_dir> rev-parse --show-toplevel` 有結果且不是筆記目錄本身）→先告知再建；選②且不進版控→把目錄名寫進專案 `.git/info/exclude`（**不要改 `.gitignore`**）。選「進版控」→在筆記目錄 `git init`。
+3. `HANDOFF.md`：**已存在不覆蓋**（印「已存在，略過」）。不存在→照範本 `templates/HANDOFF.template.md` 建骨架（路徑：`"$(cd -P ~/.claude/workflow-hooks/.. && pwd)/templates/HANDOFF.template.md"`；硬規則見 `rules/COLLABORATION_PROTOCOLS.md` §3）：戳記 `session=<git branch --show-current> at=<現在 ISO 時間> profile=<所選 profile>`；人工段四小節先放「（待填）」；「待辦」段留不留照所選 profile 契約第 5 欄；自動快照段留空。
+4. Read 所選 profile 的 `SKILL.md`，照它的「骨架範本」節建其餘檔（**已存在的檔不覆蓋**）；該節要使用者拍板的（例如 Phase 劃分），照它的步驟問。profile 骨架只有 HANDOFF（如 notes-lite）＝到此為止。
+
+## 第 4 步：回報（每次 /setup 結尾固定）
+
+```markdown
+## /setup 現況
+- 全域層 `~/.claude/personal/_global.md`：語言＝<值>（<本次寫入／原已設定>）
+- 專案層 `~/.claude/personal/<專案名>.md`：profile＝<值>、筆記＝<絕對路徑>（進版控：<是/否>）（<本次寫入／原已設定／舊設定已轉換／未轉換>）
+- `HANDOFF.md`：<本次建立／已存在略過／未建（原因）>
+- profile 骨架：<本次建立的檔清單／已存在略過的檔清單／只有 HANDOFF／骨架未建>
+- 舊筆記與新 profile 的差異：<轉換時選了別的 profile 才寫，例如 HANDOFF 待辦段要手動搬；沒有就寫「無」>
+- 下一步：打 `/ko` 開工（骨架若有未完成的拍板題，先完成）
+```
+
+## 給執行模型的心法
+
+- 這支 skill 的全部價值是「問一次、寫對地方、以後不再問」。寫錯位置（例如把路徑寫進專案 repo 或 agent-relay-kit 的通用層）比沒寫更毒，因為 `/ko` 會信它。
+- 不覆蓋既有檔：使用者的 `_global.md`、專案層、`HANDOFF.md`、筆記目錄裡的檔都可能已經手改過。
+- 預設值是給「不想想」的人用的，不是給你省事用的——使用者明確回答了就照答。
+- 舊設定轉換預設只改個人層那一行；換成別的 profile 時也只**補建缺少的空骨架**，不改、不搬既有檔：profile 換了不等於筆記已遷移（遷移是另一件事，要使用者拍板）。

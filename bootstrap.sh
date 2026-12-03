@@ -1,0 +1,338 @@
+#!/usr/bin/env bash
+# bootstrap.sh — 把 agent-relay-kit 的制度檔以 symlink 佈署回專案定位（冪等、可重跑、多專案）
+# 用法：
+#   ./bootstrap.sh <專案名> [目標路徑]
+#     - 目標路徑省略時讀 <母本目錄>/<專案名>/deploy-target.default（一行＝該專案主 repo 路徑）
+#     - <母本目錄>/<專案名>/ 不存在＝「範本模式」：必須給目標路徑；個人層自 templates/ 複製成真檔
+#   ./bootstrap.sh --adopt <專案名> <目標路徑>
+#     - 一鍵收編：在母本目錄建 <專案名>/，個人層已有真檔就搬進去當 PERSONAL.md、沒有就從範本建，
+#       寫 deploy-target.default，再照一般流程佈署（真檔備份成 .bak-*、換成 symlink）。
+#       必須先設 PERSONAL_SETTINGS_DIR；母本已有該專案、目標路徑不存在、個人層是 symlink → 報錯停下。
+#   ./bootstrap.sh --no-adopt <專案名> <目標路徑>
+#     - 明說「只要範本模式、不收編」。只有在下方「疑似漏了 --adopt」預檢擋下、而你確定不要收編時才需要。
+#   不帶參數＝印本說明後退出（不預設任何專案）
+#   環境變數 PERSONAL_SETTINGS_DIR＝個人層母本目錄（裡面放 _global.md 與 <專案名>/；預設 <本 repo>/projects，不存在＝範本模式）
+#   目標路徑的讀取順序：參數 > <母本目錄>/<名>/deploy-target.<主機短名> > deploy-target.default（同一專案在多台機器路徑不同時用前者覆蓋）
+#   預檢：動任何檔之前，若 ~/.claude/personal/ 底下有「照這次設定會被原地保留」的死連結 → 報錯停下（不靜默略過）。
+#   預檢：設了 PERSONAL_SETTINGS_DIR、母本沒有該專案（＝範本模式）、~/.claude/personal/<專案名>.md 卻是真檔、
+#         又沒帶 --adopt／--no-adopt → 疑似漏了 --adopt，報錯停下並印出兩種重跑指令。
+#
+# 佈署規則（<母本目錄>＝個人層母本目錄，見上方環境變數）：
+#   【個人層，兩層】
+#   <母本目錄>/_global.md        → ~/.claude/personal/_global.md（symlink）；不存在則自
+#                                  templates/PERSONAL_GLOBAL.template.md 複製（已存在不覆蓋）
+#   <母本目錄>/<名>/PERSONAL.md  → ~/.claude/personal/<名>.md（symlink）；不存在則自
+#                                  templates/PERSONAL_PROJECT.template.md 複製（已存在不覆蓋）
+#   ~/.claude/CLAUDE.md          ← 冪等追加一行 `@~/.claude/personal/_global.md`（不存在則建檔、不動其餘內容）
+#   【專案層】
+#   <母本目錄>/<名>/CLAUDE.md    → <目標>/CLAUDE.md（僅舊模式：專案 CLAUDE.md 尚未入專案版控時才有此母本）
+#   <母本目錄>/<名>/settings.local.json → <目標>/.claude/settings.local.json（含各 worktree 複本接回）
+#   <母本目錄>/<名>/其餘頂層 *.md → <目標>/.claude/project-rules/<檔名>（逐檔連結）
+#   【通用層／使用者層，所有專案共用】
+#   rules/                       → <目標>/.claude/rules
+#   skills/<名>/                 → ~/.claude/skills/<名>（逐夾連結；如 /ko、/setup、/audit-workflow）
+#   agents/<名>.md               → ~/.claude/agents/<名>.md（逐檔連結；如 code-reviewer）
+#   hooks/                       → ~/.claude/workflow-hooks（整夾連結；settings 的 hook command 一律寫
+#                                  "$HOME/.claude/workflow-hooks/<腳本>"，repo 放哪台機器、哪個位置都不用改設定）
+# 跑完後：到專案目錄開 Claude Code 打 /setup（首次填語言／筆記 profile／筆記位置）。
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -n "${PERSONAL_SETTINGS_DIR:-}" ]; then
+  PROJECTS_SRC="環境變數 PERSONAL_SETTINGS_DIR"
+else
+  PROJECTS_SRC="預設值；這個 shell 沒有設 PERSONAL_SETTINGS_DIR"
+fi
+PROJECTS_DIR="${PERSONAL_SETTINGS_DIR:-${REPO_DIR}/projects}"
+case "${PROJECTS_DIR}" in "~"*) PROJECTS_DIR="${HOME}${PROJECTS_DIR#\~}" ;; esac
+HOST_SHORT="$(hostname -s 2>/dev/null || echo unknown)"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+PERSONAL_DIR="${HOME}/.claude/personal"
+
+usage() {
+  echo "用法：./bootstrap.sh <專案名> [目標路徑]" >&2
+  echo "      ./bootstrap.sh --adopt <專案名> <目標路徑>   （一鍵收編／新增專案個人層，需先設 PERSONAL_SETTINGS_DIR）" >&2
+  echo "      ./bootstrap.sh --no-adopt <專案名> <目標路徑>（確定只要範本模式、不收編；被「疑似漏了 --adopt」擋下時才用）" >&2
+  echo "  目標路徑省略時讀 <母本目錄>/<專案名>/deploy-target.${HOST_SHORT}，再退回 deploy-target.default" >&2
+  echo "  母本目錄＝${PROJECTS_DIR}（環境變數 PERSONAL_SETTINGS_DIR 可改）；底下沒有該專案＝範本模式，必須給目標路徑" >&2
+  if [ -d "${PROJECTS_DIR}" ]; then
+    echo "可用專案：" >&2
+    ls "${PROJECTS_DIR}" | grep -v '^_' >&2 || true
+  fi
+}
+
+die() {
+  echo "❌ $*" >&2
+  exit 1
+}
+
+# is_dead_link <路徑>：是 symlink、但指向的檔不存在
+is_dead_link() {
+  [ -L "$1" ] && [ ! -e "$1" ]
+}
+
+# ── 參數解析：[--adopt | --no-adopt] <專案名> [目標路徑]
+ADOPT=0
+NO_ADOPT=0
+case "${1:-}" in
+  --adopt) ADOPT=1; shift ;;
+  --no-adopt) NO_ADOPT=1; shift ;;
+esac
+if [ $# -lt 1 ]; then
+  usage
+  exit 1
+fi
+PROJECT="$1"
+TARGET="${2:-}"
+PROJ="${PROJECTS_DIR}/${PROJECT}"
+TEMPLATE_MODE=0
+
+if [ -d "${PROJECTS_DIR}" ]; then PROJECTS_STATE="存在"; else PROJECTS_STATE="不存在"; fi
+echo "ℹ️  母本目錄＝${PROJECTS_DIR}（來源：${PROJECTS_SRC}；${PROJECTS_STATE}）"
+
+# ── --adopt 前提檢查（這段不改任何檔）
+if [ "${ADOPT}" -eq 1 ]; then
+  [ -n "${PERSONAL_SETTINGS_DIR:-}" ] || die "--adopt 要先設環境變數 PERSONAL_SETTINGS_DIR（個人層母本目錄），設好後開新 shell 或 source ~/.zshrc 再跑。"
+  [ -d "${PROJECTS_DIR}" ] || die "母本目錄不存在：${PROJECTS_DIR}"
+  [ -n "${TARGET}" ] || die "--adopt 必須給目標路徑：./bootstrap.sh --adopt ${PROJECT} <專案主 repo 路徑>"
+  [ ! -e "${PROJ}" ] || die "${PROJ} 已存在＝已收編過；要重新佈署請改跑 ./bootstrap.sh ${PROJECT}"
+  if [ -L "${PERSONAL_DIR}/${PROJECT}.md" ]; then
+    die "${PERSONAL_DIR}/${PROJECT}.md 是 symlink（指向 $(readlink "${PERSONAL_DIR}/${PROJECT}.md")），不是可收編的真檔。若是死連結或指錯地方，先 rm 掉它再重跑 --adopt（會從範本新建）。"
+  fi
+elif [ ! -d "${PROJ}" ]; then
+  if [ -z "${TARGET}" ]; then
+    echo "❌ ${PROJECTS_DIR}/ 底下沒有「${PROJECT}」，且未給目標路徑。" >&2
+    usage
+    exit 1
+  fi
+  TEMPLATE_MODE=1
+  echo "ℹ️  ${PROJ}/ 不存在 → 範本模式（個人層自 templates/ 複製成真檔）"
+fi
+
+if [ -z "${TARGET}" ]; then
+  if [ -f "${PROJ}/deploy-target.${HOST_SHORT}" ]; then
+    TARGET="$(head -n1 "${PROJ}/deploy-target.${HOST_SHORT}")"
+    echo "ℹ️  目標路徑取自 deploy-target.${HOST_SHORT}（主機覆蓋）"
+  elif [ -f "${PROJ}/deploy-target.default" ]; then
+    TARGET="$(head -n1 "${PROJ}/deploy-target.default")"
+  else
+    echo "❌ 未指定目標路徑，且 ${PROJ}/deploy-target.default（或 deploy-target.${HOST_SHORT}）不存在（建一個、內容一行＝該專案主 repo 路徑）" >&2
+    exit 1
+  fi
+fi
+case "${TARGET}" in "~"*) TARGET="${HOME}${TARGET#\~}" ;; esac
+
+if [ ! -d "${TARGET}" ]; then
+  echo "❌ 目標專案目錄不存在：${TARGET}" >&2
+  exit 1
+fi
+
+# ── 預檢：個人層走「自範本複製（已存在不覆蓋）」的那幾個檔，若是死連結＝會被原地保留、bootstrap 卻顯示成功。
+#    動任何檔之前先停下（緣起：_global.md 指向已刪除的舊母本，重跑 bootstrap 沒修好也沒報錯）。
+DEAD_LINKS=""
+if [ ! -e "${PROJECTS_DIR}/_global.md" ] && is_dead_link "${PERSONAL_DIR}/_global.md"; then
+  DEAD_LINKS="${DEAD_LINKS}   ${PERSONAL_DIR}/_global.md → $(readlink "${PERSONAL_DIR}/_global.md")\n"
+fi
+if [ "${ADOPT}" -eq 0 ] && [ ! -e "${PROJ}/PERSONAL.md" ] && is_dead_link "${PERSONAL_DIR}/${PROJECT}.md"; then
+  DEAD_LINKS="${DEAD_LINKS}   ${PERSONAL_DIR}/${PROJECT}.md → $(readlink "${PERSONAL_DIR}/${PROJECT}.md")\n"
+fi
+if [ -n "${DEAD_LINKS}" ]; then
+  {
+    echo "❌ 預檢失敗（還沒改任何檔）：下列個人層連結指向不存在的檔，照這次的設定不會被修好："
+    printf '%b' "${DEAD_LINKS}"
+    echo "   這次用的母本目錄＝${PROJECTS_DIR}（來源：${PROJECTS_SRC}；${PROJECTS_STATE}），裡面沒有對應的母本。"
+    echo "   常見原因：①PERSONAL_SETTINGS_DIR 沒在這個 shell 生效（在設變數前就開著的終端機或 Claude session 裡跑）②母本搬家了。"
+    echo "   處理：在新開的終端機確認 echo \$PERSONAL_SETTINGS_DIR 指向含 _global.md 的目錄後重跑；"
+    echo "         或確定不需要母本時，rm 掉上面的連結再重跑（會從範本建真檔）。"
+  } >&2
+  exit 1
+fi
+
+# ── 預檢：疑似漏了 --adopt。範本模式遇到已存在的個人層真檔會原樣保留、畫面顯示成功，卻沒有收進母本目錄。
+#    動任何檔之前先停下（緣起：收編專案時少打 --adopt，跑完才發現母本目錄沒有多出該專案）。
+if [ "${ADOPT}" -eq 0 ] && [ "${NO_ADOPT}" -eq 0 ] && [ "${TEMPLATE_MODE}" -eq 1 ] \
+  && [ -n "${PERSONAL_SETTINGS_DIR:-}" ] \
+  && [ -f "${PERSONAL_DIR}/${PROJECT}.md" ] && [ ! -L "${PERSONAL_DIR}/${PROJECT}.md" ]; then
+  {
+    echo "❌ 預檢停下（還沒改任何檔）：這看起來是要收編，但沒有帶 --adopt。"
+    echo "   有設 PERSONAL_SETTINGS_DIR，母本目錄（${PROJECTS_DIR}）裡沒有「${PROJECT}」，本機卻已經有個人層真檔："
+    echo "   ${PERSONAL_DIR}/${PROJECT}.md"
+    echo "   照這次的參數會走範本模式：那個真檔原樣保留，不會收進母本目錄。"
+    echo "   要收編（多數情況）：./bootstrap.sh --adopt ${PROJECT} ${TARGET}"
+    echo "   確定只要範本模式、不收編：./bootstrap.sh --no-adopt ${PROJECT} ${TARGET}"
+  } >&2
+  exit 1
+fi
+
+# ── --adopt：建母本（前提已檢查完；到這裡才開始改檔）
+if [ "${ADOPT}" -eq 1 ]; then
+  mkdir -p "${PROJ}"
+  if [ -f "${PERSONAL_DIR}/${PROJECT}.md" ]; then
+    cp "${PERSONAL_DIR}/${PROJECT}.md" "${PROJ}/PERSONAL.md"
+    echo "📥 收編：${PERSONAL_DIR}/${PROJECT}.md → ${PROJ}/PERSONAL.md（原真檔下面會備份成 .bak-*、換成 symlink）"
+  else
+    cp "${REPO_DIR}/templates/PERSONAL_PROJECT.template.md" "${PROJ}/PERSONAL.md"
+    echo "📄 新建：${PROJ}/PERSONAL.md ← 範本（佈署完到專案打 /setup 填筆記設定）"
+  fi
+  # 寫成 ~ 開頭，換一台使用者名稱不同的電腦也能用；路徑真的不同再加 deploy-target.<主機短名>
+  case "${TARGET}" in
+    "${HOME}"/*) TARGET_RECORD="~${TARGET#"${HOME}"}" ;;
+    *) TARGET_RECORD="${TARGET}" ;;
+  esac
+  printf '%s\n' "${TARGET_RECORD}" > "${PROJ}/deploy-target.default"
+  echo "📝 寫入：${PROJ}/deploy-target.default＝${TARGET_RECORD}"
+fi
+
+mkdir -p "${TARGET}/.claude"
+echo "▶ 佈署 ${PROJECT} → ${TARGET}"
+
+# link <symlink 位置> <母本來源>：已正確→跳過；佔位是真檔→備份後換 link
+link() {
+  local dst="$1" src="$2"
+  if [ ! -e "${src}" ]; then
+    echo "⚠️  母本不存在，跳過：${src}"
+    return 0
+  fi
+  if [ -L "${dst}" ] && [ "$(readlink "${dst}")" = "${src}" ]; then
+    echo "✅ 已就位：${dst}"
+    return 0
+  fi
+  if [ -e "${dst}" ] || [ -L "${dst}" ]; then
+    mv "${dst}" "${dst}.bak-${STAMP}"
+    echo "📦 既有檔已備份：${dst}.bak-${STAMP}"
+  fi
+  ln -s "${src}" "${dst}"
+  echo "🔗 建立：${dst} → ${src}"
+}
+
+# copy_if_absent <目的真檔> <範本>：已存在（含 symlink、含死連結）一律不覆蓋
+copy_if_absent() {
+  local dst="$1" src="$2"
+  if [ ! -e "${src}" ]; then
+    echo "⚠️  範本不存在，跳過：${src}"
+    return 0
+  fi
+  if [ -e "${dst}" ] || [ -L "${dst}" ]; then
+    echo "✅ 已存在（不覆蓋）：${dst}"
+    return 0
+  fi
+  cp "${src}" "${dst}"
+  echo "📄 建立：${dst} ← ${src}"
+}
+
+# ensure_line <檔> <整行>：冪等追加；檔不存在則建；檔尾無換行先補
+ensure_line() {
+  local f="$1" line="$2"
+  if [ ! -e "${f}" ]; then
+    printf '%s\n' "${line}" > "${f}"
+    echo "📄 建立：${f}（含 ${line}）"
+    return 0
+  fi
+  if grep -qxF -- "${line}" "${f}"; then
+    echo "✅ 已就位：${f} 已含 ${line}"
+    return 0
+  fi
+  if [ -s "${f}" ] && [ -n "$(tail -c1 "${f}")" ]; then
+    printf '\n' >> "${f}"
+  fi
+  printf '%s\n' "${line}" >> "${f}"
+  echo "➕ 追加：${line} → ${f}"
+}
+
+# 1) 專案 CLAUDE.md（舊模式相容）與 settings 母本（範本模式沒有這兩個，靜默跳過）
+if [ "${TEMPLATE_MODE}" -eq 0 ]; then
+  if [ -e "${PROJ}/CLAUDE.md" ]; then
+    link "${TARGET}/CLAUDE.md" "${PROJ}/CLAUDE.md"
+  fi
+  link "${TARGET}/.claude/settings.local.json" "${PROJ}/settings.local.json"
+fi
+
+# 1-1) 個人層・專案：PERSONAL.md 母本存在→symlink；否則自範本複製（不覆蓋）
+mkdir -p "${PERSONAL_DIR}"
+if [ -e "${PROJ}/PERSONAL.md" ]; then
+  link "${PERSONAL_DIR}/${PROJECT}.md" "${PROJ}/PERSONAL.md"
+else
+  copy_if_absent "${PERSONAL_DIR}/${PROJECT}.md" "${REPO_DIR}/templates/PERSONAL_PROJECT.template.md"
+fi
+
+# 1-2) 個人層・全域：<母本目錄>/_global.md 存在→symlink；否則自範本複製（不覆蓋）
+if [ -e "${PROJECTS_DIR}/_global.md" ]; then
+  link "${PERSONAL_DIR}/_global.md" "${PROJECTS_DIR}/_global.md"
+else
+  copy_if_absent "${PERSONAL_DIR}/_global.md" "${REPO_DIR}/templates/PERSONAL_GLOBAL.template.md"
+fi
+
+# 1-3) 使用者層 CLAUDE.md 掛全域層（只追加一行、不動其餘內容）
+ensure_line "${HOME}/.claude/CLAUDE.md" '@~/.claude/personal/_global.md'
+
+# 2) 通用層 rules（所有專案共用同一份）
+link "${TARGET}/.claude/rules" "${REPO_DIR}/rules"
+
+# 2-1) 使用者層 skills（~/.claude/skills/，跨專案、所有 worktree 都吃得到）
+if [ -d "${REPO_DIR}/skills" ]; then
+  mkdir -p "${HOME}/.claude/skills"
+  for src in "${REPO_DIR}/skills"/*/; do
+    [ -d "${src}" ] || continue
+    src="${src%/}"
+    link "${HOME}/.claude/skills/$(basename "${src}")" "${src}"
+  done
+fi
+
+# 2-2) 使用者層 agents（~/.claude/agents/）——逐檔連結，讓該夾能同時容納非本 repo 管理的 agent
+if [ -d "${REPO_DIR}/agents" ]; then
+  mkdir -p "${HOME}/.claude/agents"
+  for src in "${REPO_DIR}/agents"/*.md; do
+    [ -e "${src}" ] || continue
+    link "${HOME}/.claude/agents/$(basename "${src}")" "${src}"
+  done
+fi
+
+# 2-3) 使用者層 hooks 入口（~/.claude/workflow-hooks → 本 repo hooks/）——settings 只寫這個固定入口，
+#      不寫 repo 實際路徑（換一台 repo 路徑不同的機器，寫死本機絕對路徑的 hook 會全數失效）
+if [ -d "${REPO_DIR}/hooks" ]; then
+  link "${HOME}/.claude/workflow-hooks" "${REPO_DIR}/hooks"
+fi
+
+# 3) project-rules：專案層頂層所有 *.md（CLAUDE.md／PERSONAL.md 除外）逐檔連結；範本模式無此層
+if [ "${TEMPLATE_MODE}" -eq 0 ]; then
+  if [ -L "${TARGET}/.claude/project-rules" ]; then
+    mv "${TARGET}/.claude/project-rules" "${TARGET}/.claude/project-rules.bak-${STAMP}"
+    echo "📦 舊版整夾 symlink 已備份：${TARGET}/.claude/project-rules.bak-${STAMP}"
+  fi
+  mkdir -p "${TARGET}/.claude/project-rules"
+  for src in "${PROJ}"/*.md; do
+    [ -e "${src}" ] || continue
+    base="$(basename "${src}")"
+    [ "${base}" = "CLAUDE.md" ] && continue
+    [ "${base}" = "PERSONAL.md" ] && continue   # 個人層走 1-1)
+    link "${TARGET}/.claude/project-rules/${base}" "${src}"
+  done
+fi
+
+# 4) worktree 的 settings 複本也接回母本（claude --worktree 生成的快照只含 MCP 設定）
+if [ -d "${TARGET}/.claude/worktrees" ] && [ -e "${PROJ}/settings.local.json" ]; then
+  for d in "${TARGET}/.claude/worktrees"/*/; do
+    [ -d "${d}" ] || continue
+    mkdir -p "${d}.claude"
+    link "${d}.claude/settings.local.json" "${PROJ}/settings.local.json"
+  done
+fi
+
+# 5) gitignore 檢查（只警告、不代改）——個人層 settings 不得入專案版控
+if git -C "${TARGET}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if ! git -C "${TARGET}" check-ignore -q ".claude/settings.local.json" 2>/dev/null; then
+    echo "⚠️  .claude/settings.local.json 未被 gitignore——請確認專案 .gitignore（個人設定不入專案版控）"
+  fi
+fi
+
+echo ""
+echo "完成。接下來（見 docs/SETUP.md）："
+echo "  0. 到專案目錄開 Claude Code 打 /setup（首次：填語言／筆記 profile／筆記位置；已設定過只回報現況）"
+echo "  1. 使用者層設定：把 ${REPO_DIR}/user-settings-fragment.json 的三項（permissions.ask、hooks、claudeMdExcludes）合併進 ~/.claude/settings.json（內容見片段 _comment：permissions 攔截＋Bash 指令守門／HANDOFF／需求卡／密鑰掃描 hooks＋排除 rules 開場自動載入；hook 路徑已是 \$HOME/.claude/workflow-hooks/…，不用改）"
+if [ "${ADOPT}" -eq 1 ]; then
+  echo "  ⬆️ 收編的檔在 ${PROJ}/：到個人層母本 repo commit＋push；其他電腦 pull 後跑 ./bootstrap.sh ${PROJECT}（專案路徑不同就先加 deploy-target.<主機短名>）"
+fi
+if [ "${TEMPLATE_MODE}" -eq 0 ]; then
+  echo "  2. skills：專案自己的 SKILL.md 隨專案 repo clone 自動到位，不用另外佈署"
+  echo "  3. memory 指標（可跳過）：見 ${PROJ}/MEMORY_REBUILD.md（若存在）"
+fi

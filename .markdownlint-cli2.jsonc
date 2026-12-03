@@ -1,0 +1,21 @@
+{
+  // markdownlint-cli2 的設定檔，只給 CI（.github/workflows/markdown-lint.yml）用。
+  // 寫法：預設規則全開，只關掉不適合本 repo 的；每關一條都要在上一行寫為什麼關。
+  // 規則說明：https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+  "config": {
+    "default": true,
+
+    // MD013 行長上限：關。制度檔一行寫一條規則，中文長句不折行；硬折行會讓 diff 與 grep 變難用。
+    "MD013": false,
+
+    // MD060 表格欄位樣式：關。它要求表格直線對齊或留白一致，屬於純排版；中文字寬與字元數不同，對齊類要求本來就滿足不了。
+    "MD060": false,
+
+    // MD041 第一行要一級標題：關。agent 定義檔、GitHub 的 PR 範本、hook 注入的需求卡文字都刻意不以一級標題開頭。
+    "MD041": false
+  },
+
+  // 不檢的檔：每加一個都要在上一行寫為什麼。
+  // templates/HANDOFF.template.md：換窗檔骨架，標題與內容刻意緊貼著寫；它是給各專案複製的格式範本，不為了格式檢查去改。
+  "ignores": ["templates/HANDOFF.template.md"]
+}
