@@ -1,0 +1,88 @@
+# bash-guard.sh 回歸案例。格式：<預期><TAB><指令>；預期＝擋（exit 2）或 放（exit 0）。# 開頭與空行略過。
+# 改 hooks/bash-guard.sh 的正則前先在這裡加案例，再跑 tests/run-bash-guard-tests.sh。
+# 「已知誤擋」案例照現況寫「擋」：哪天修好了，這裡改成「放」並同步改 hooks/README.md §8。
+
+# ── python：要擋
+擋	python3 x.py
+擋	python x.py
+擋	/usr/bin/python3 x.py
+擋	env python3 x.py
+擋	python3.12 x.py
+擋	sudo python x.py
+擋	if true; then python3 x.py; fi
+擋	(python3 x.py)
+擋	xargs python3 x.py
+擋	FOO=1 python3 x.py
+擋	ls | python3 -c 'import sys'
+# ── python：要放
+放	uv run python x.py
+放	uvx ruff check .
+放	git log --oneline; echo 'python 說明'
+放	gh issue create --body "步驟：\npython3 是禁止的"
+放	grep -rn python3 docs/
+放	ls python-scripts/
+
+# ── sed：要擋
+擋	sed -i s/a/b/ f
+擋	sed -i.bak s/a/b/ f
+擋	sed -ni p f
+擋	sed -e s/a/b/ -i f
+擋	sed --in-place s/a/b/ f
+擋	gsed -i s/a/b/ f
+擋	sed -I '' s/a/b/ f
+擋	/usr/bin/sed -i s/a/b/ f
+擋	time sed -i s/a/b/ f
+擋	if true; then sed -i s/a/b/ f; fi
+擋	for f in *; do sed -i s/a/b/ $f; done
+擋	{ sed -i s/a/b/ f; }
+擋	! sed -i s/a/b/ f
+擋	FOO=1 sed -i s/a/b/ f
+擋	find . -name '*.md' -exec sed -i s/a/b/ {} +
+擋	ls | xargs sed -i s/a/b/
+擋	bash -c "sed -i s/a/b/ f"
+# ── sed：要放
+放	sed -n 5p f
+放	sed -n 5p "$(rg -li foo)"
+放	sed -n 1p f.txt -- -index
+放	echo a | sed s/a/b/ > out-i
+放	sed -n '/-i/p' f
+放	echo "$(sed -n 1p f)" | grep -i x
+# ── sed：已知誤擋（見 hooks/README.md §8）
+擋	git commit -m "docs; sed -i 說明"
+擋	sed -E 's/ -i / /' f
+
+# ── perl：要擋
+擋	perl -pi -e s/a/b/ f
+擋	perl -i -pe s/a/b/ f
+擋	perl -lpi -e s/a/b/ f
+擋	perl -0777 -pi -e s/a/b/ f
+擋	perl -i.bak -pe s/a/b/ f
+擋	timeout 5 perl -pi -e s/a/b/ f
+# ── perl：要放
+放	perl -ne 'print if /x/' f
+放	perl -Mstrict -e 1
+放	perl -ne 'print if /x/' f -i2
+
+# ── git force push：要擋
+擋	git push -f
+擋	git push --force origin main
+擋	git push origin main --force
+擋	git push --force-with-lease
+擋	git push --force-with-lease=main:abc123 origin main
+擋	git push -uf origin main
+擋	git push origin +main
+擋	git -C repo push -f
+擋	git --no-pager push --force
+擋	cd repo && git push -f
+# ── git push：要放
+放	git push
+放	git push -u origin HEAD
+放	git push origin main
+放	git push --follow-tags
+放	git push origin --delete old-branch
+放	git commit -m "不要 git push -f"
+放	git log --grep="push -f"
+
+# ── 不在禁令範圍（放，記為已知漏擋）
+放	ruby -pi -e x f
+放	awk -i inplace x f

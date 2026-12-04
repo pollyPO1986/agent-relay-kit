@@ -48,7 +48,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 - **掛載**：`user-settings-fragment.json` 的 `hooks.PostCompact` 與 `hooks.SessionStart` 兩段（command＝`"$HOME/.claude/agent-relay-hooks/<腳本>"`；`~/.claude/agent-relay-hooks` 是 `bootstrap.sh` 佈署的 symlink、指向本目錄，所以 repo 放在哪台機器、哪個路徑都不用改 command。早期硬編本機絕對路徑，換一台機器就全數失效）。合併進 `~/.claude/settings.json` 後**開新 session 才生效**（`rules/KNOWN_ISSUES.md` §1）。
 - **不想要**：刪掉 `hooks.PostCompact` 整段，以及 `hooks.SessionStart` 裡 `matcher: "compact"` 那一組（`handoff-remind.sh`）即可；`SessionStart` 的 `startup|resume|clear` 那組是需求卡（§6）與密鑰掃描（§7），不要一起刪。HANDOFF 的自動快照段留空，其餘制度照常。
 - **驗收**：在該專案開一個拋棄式新 session，聊兩句後打 `/compact`，看 ①HANDOFF 底部出現 `> 自動快照：…trigger=manual` 加摘要 ②壓縮後模型第一句去讀 HANDOFF 並回報核銷。
-- **離線測試配方**（不開 Claude）：複製 HANDOFF 到 scratchpad，`HANDOFF_OVERRIDE=<複本> hooks/handoff-autosnapshot.sh`，stdin 餵一行 JSON（`printf '%s' '{"session_id":"x","cwd":"<主 repo>","hook_event_name":"PostCompact","trigger":"manual","compact_summary":"測試"}'`，⚠️ 用 `%s` 不要讓 printf 轉義）。
+- **離線測試配方**（不開 Claude）：複製 HANDOFF 到 scratchpad，`HANDOFF_TEST_MODE=1 HANDOFF_OVERRIDE=<複本> hooks/handoff-autosnapshot.sh`（兩個變數都要設，只設 `HANDOFF_OVERRIDE` 會被忽略），stdin 餵一行 JSON（`printf '%s' '{"session_id":"x","cwd":"<主 repo>","hook_event_name":"PostCompact","trigger":"manual","compact_summary":"測試"}'`，⚠️ 用 `%s` 不要讓 printf 轉義）。
 
 ## 6. 需求卡注入（`task-card-session.sh`＋`task-card.md`）
 
@@ -69,7 +69,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 - **為什麼不含 `compact`**：壓縮後 `handoff-remind.sh` 已注入「先讀 HANDOFF」，不疊加兩份開場注入；腳本內也再檢查 `source`，matcher 漂了仍不會疊。壓縮後全文可能不在 context，靠每輪那一行提醒＋路徑補位。
 - **單一資料源**：需求卡規則全文只住 `task-card.md`；改規則改那裡，腳本不用動。`CLAUDE.md` 該節只留指標。
 - **與派工的關係**：卡片的「目標／完成的樣子」＝`rules/DELEGATION_TEMPLATES.md` 三件套的前兩件（目標動機／驗收條件），流程位置見 `rules/SESSION_LOOP.md` §1–§2。
-- **不注入需求卡那行**（`UserPromptSubmit`）：開頭是「開始派工」「不要派工」「先放著」（後面接補充也算）、`/` 開頭的 slash command、空訊息。「新任務 vs 追問」hook 判斷不了，寫在 `task-card.md` 開頭交給模型判斷。
+- **不注入需求卡那行**（`UserPromptSubmit`）：開頭是「開始派工」「不要派工」「先放著」（後面接補充也算）、slash command（`/名稱` 後接空白或結尾；`/Users/…` 這類路徑開頭的訊息照常注入）、空訊息。「新任務 vs 追問」hook 判斷不了，寫在 `task-card.md` 開頭交給模型判斷。
 - **語言提醒**（`UserPromptSubmit` 第二行）：
   - 要解決的問題：語言規則只住全域個人層 `_global.md`，在 session 開頭載入一次；長 session 後段、長段工具作業之後寫結構化回報（表格、條列）時，模型曾整則滑成英文。
   - 何時印：除了空訊息，**每則都印**，不套用上面需求卡的略過規則——「開始派工」、slash command 之後正好是長段作業，最容易滑掉。
@@ -99,23 +99,24 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 - **離線測試**（scratchpad 內做，假 token 用拼接產生、不寫真值）：
   - 建假 `HOME/.claude/settings.json`（反樣本：`Bearer $TOKEN`、`_authToken=${NPM_TOKEN}`、`ssh://git@…`、`http://localhost:3000`、長檔名含 `sk-`）與假 repo 的 `.claude/settings.local.json`（每類一行正樣本），`git init` 後再 `git worktree add` 一個。
   - `printf '%s' '{"source":"startup","cwd":"<假 repo 或 worktree>"}' | HOME=<假 HOME> hooks/secret-scan-session.sh` 應逐類命中且輸出不含任何假 token 值；`source` 換 `compact`、空 stdin、壞 JSON、`PATH=/bin`（無 jq）皆應無輸出、exit 0。
-  - 實測：9 類正樣本全中、反樣本零誤判、真實環境全數零命中。
+  - 實測：15 類正樣本全中（含 `--all` 掃到 `settings*.json.bak-*` 備份檔）、反樣本零誤判（含 `$VAR` 引用、權限規則的 `*` 萬用字元、過短的值）、真實環境全數零命中。
 
 ## 8. Bash 指令守門（`bash-guard.sh`）
 
 > 跟 §1–§7 無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
 
-- **要解決的問題**：`rules/LOCAL_TOOLBOX.md` §2 的兩條禁令（裸呼叫 python、`sed -i`／`perl -i` 就地改檔）只寫成文字時，模型不覺得這是「工具選擇」問題，照樣用。這支是第二道防線，第一道仍是禁令本身。
-- **做法**：掛 `PreToolUse`（matcher `Bash`），讀 stdin 的 `tool_input.command` 比對三條正則，命中就 exit 2 擋下，stderr 的訊息回饋給模型（含替代做法）。三條規則：
-  - python：只比對指令起始位置（行首、`|` `;` `&` `` ` `` `$(` 之後）的 `python`／`python3` token。
-  - sed：`-i`、`-i.bak`、`-ni`、`-e … -i`、`--in-place`，含 `gsed`。
+- **要解決的問題**：寫成文字的禁令——`rules/LOCAL_TOOLBOX.md` §2 的兩條（裸呼叫 python、`sed -i`／`perl -i` 就地改檔），以及個人層範本「Git 操作權限」的「絕對禁止 force push」——模型照樣會用。這支是第二道防線，第一道仍是禁令本身。
+- **做法**：掛 `PreToolUse`（matcher `Bash`），讀 stdin 的 `tool_input.command` 比對四條正則，命中就 exit 2 擋下，stderr 的訊息回饋給模型（含替代做法）。四條規則：
+  - python：`python`、`python3`、`python3.12` 這類版本尾碼。`uv run python` 不擋。
+  - sed：`-i`、`-i.bak`、`-ni`、`-e … -i`、`-I`（BSD）、`--in-place`，含 `gsed`。`-i` 後面要接空白、`.`、引號或結尾才算，`-index` 這類長參數不誤中。
   - perl：`-i`、`-pi`、`-lpi`、`-i.bak`；只認可叢集在 `i` 前面的無參數開關，避免 `-Mstrict` 誤中。
-  - sed／perl 的指令位置比 python 寬：另含 `xargs`、`find -exec`、`bash -c "…"`、前綴 `env`／`command`／`exec`／`sudo`／`nice`、絕對路徑（`/usr/bin/sed`）。
-- **已知誤擋**：引號內含 `|` 再接 `sed -i`（如 `grep -E 'a|sed -i'`）；heredoc 某一行以 `python` 或 `sed -i` 開頭（grep 逐行比對，行首即指令位置）；sed 腳本內容含「空白 -i」。被擋就改寫指令，例：改用 `grep -F`、改用 Write 工具建檔。
-- **已知漏擋**：把指令寫進腳本檔再執行、`eval`、變數展開組出的指令。
+  - git force push：`push` 後出現 `-f`（含 `-uf` 這類叢集）、`--force`、`--force-with-lease`、`--force-if-includes`、`+refspec`。`git` 與 `push` 之間只認全域選項（`-C 路徑`、`--no-pager`），所以 `git commit -m "不要 git push -f"` 不誤中。不用 settings 的 deny 前綴規則做，是因為前綴攔不到旗標放在後面的寫法（`git push origin main --force`）。
+  - 四條共用「指令位置」：行首、`|` `;` `&` `` ` `` `(` `{` `$(` 之後、`xargs`、`find -exec`、`bash -c "…"`；之後可接任意個前綴：`then`／`do`／`else`／`time`／`!`／`env`／`command`／`exec`／`sudo`／`nice`／`nohup`／`timeout <秒數>`／`VAR=值`，以及絕對路徑（`/usr/bin/sed`）。參數區不跨進 `$( … )` 子指令，`sed -n 5p "$(rg -li x)"` 不誤中。
+- **已知誤擋**：引號內含 `|` `;` `&` 再接被擋的指令（如 `git commit -m "a; sed -i b"`）；heredoc 某一行以被擋指令開頭（grep 逐行比對，行首即指令位置）；sed 腳本內容含「空白 -i 空白」（如 `sed -E 's/ -i / /'`）。被擋就改寫指令，例：改用 `grep -F`、改用 Write 工具建檔。
+- **已知漏擋**：把指令寫進腳本檔再執行、`eval`、變數展開組出的指令；`ruby -pi`、`awk -i inplace` 不在禁令範圍。
 - **不攔 `node -e`**：常用於唯讀（讀版號、解析 JSON），分不出是否在改檔。
 - **故障放行**：jq 不在、stdin 空、解析失敗＝exit 0。守門壞掉不能卡住所有 Bash 指令。
-- **手動測試**：`printf '%s' '{"tool_input":{"command":"sed -i x f"}}' | hooks/bash-guard.sh; echo $?`，擋下＝2、放行＝0。改正則時，上面「擋」「不擋」各舉的例子都要重跑一次。
+- **回歸測試**：案例住 `tests/bash-guard-cases.tsv`（每行「擋／放＋指令」，已知誤擋照現況寫「擋」），`bash tests/run-bash-guard-tests.sh` 全跑；CI 的 `shell-checks` 每個 PR 都跑。**改正則前先加案例**，改完全綠才算數。單案手動測：`printf '%s' '{"tool_input":{"command":"sed -i x f"}}' | hooks/bash-guard.sh; echo $?`，擋下＝2、放行＝0。
 - **開關**：刪掉 `settings.json` `hooks.PreToolUse` 裡 matcher `Bash` 那組的這支 command；改完開新 session 才生效。
 
 ## 變更紀錄
@@ -132,3 +133,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-11-30 | 保鮮掃描修正：§7 離線測試的實測紀錄拿掉「11 檔」檔案數（會隨環境變），改寫「全數零命中」。 |
 | 2026-12-02 | `task-card.md` 補回「開始派工」時怎麼解讀「要你決定」：寫「無」直接照卡片做、有題目沒作答照建議、針對某題作答就照答案，例外：不可逆的題（刪除、覆寫、🔴 級異動）只回「開始派工」不算數，要單獨再問。緣起：公開化清單留的坑，使用者當次拍板。 |
 | 2026-12-04 | hooks 入口改名：`~/.claude/workflow-hooks` → `~/.claude/agent-relay-hooks`（避開 Claude Code 自己的 workflow 功能撞名、一看就知道屬於本工具包）；舊入口由 bootstrap 在 settings 不再使用後移除。 |
+| 2026-12-04 | 技術審查修正：§8 bash-guard 指令位置補 `then`／`do`／`else`／`time`／`!`／`{`／`nohup`／`timeout`／`VAR=值` 前綴，python 認版本尾碼，sed 認 `-I` 並加開關邊界，新增 git force push 攔截；**回歸測試改留 repo**（`tests/bash-guard-cases.tsv` 70 案＋CI `shell-checks`，推翻 2026-11-18「測試檔不留 repo」的決定——正則一改再改，沒有回歸保護容易改壞，使用者同意）。§1～§5 自動快照：標記改成必須獨佔一行（替換與計數同一判準）、摘要內的標記改寫成 `handoff-quoted`、寫入時保留 symlink 與原權限、主 checkout 路徑含空白也能定位、測試變數改成要加 `HANDOFF_TEST_MODE=1`。§6 slash command 判斷不再把 `/Users/…` 路徑開頭的訊息當指令。§7 機密掃描加 6 類（GitLab、Google API key、`curl -u`、`PGPASSWORD`、通用 KEY／TOKEN 變數、`--token` 參數），`--all` 連 `settings*.json.bak-*` 一起掃。 |

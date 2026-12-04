@@ -48,7 +48,8 @@ ${project_root}/.claude/settings.local.json"
 else
   # `|| true` 放在 $() 裡：macOS 受保護目錄（Library/Group Containers 等）會讓 find 回 1，
   # 若放外面用 `|| files=""` 會把已找到的結果一起清空（實測踩到）
-  files="$(/usr/bin/find "${HOME}" -maxdepth 5 -path '*/.claude/settings*.json' -not -path '*/node_modules/*' 2>/dev/null || true)"
+  # 連 bootstrap／手動改 settings 前留下的備份（settings*.json.bak-*）一起掃：機密常跟著備份留在磁碟上
+  files="$(/usr/bin/find "${HOME}" -maxdepth 5 \( -path '*/.claude/settings*.json' -o -path '*/.claude/settings*.json.bak-*' \) -not -path '*/node_modules/*' 2>/dev/null || true)"
 fi
 
 # 類型標籤|ERE 正則。新增類型照同格式加一行；先用正反樣本實測（hooks/README.md §7 離線測試）。
@@ -60,7 +61,13 @@ npm token|npm_[A-Za-z0-9]{30,}
 Slack token|xox[abprs]-[A-Za-z0-9-]{10,}
 Bearer token|Bearer [A-Za-z0-9._~+/-]{16,}
 URL 內嵌帳密|://[^/:@[:space:]"]+:[^/@[:space:]"$]+@
-npm _authToken|_authToken=[^[:space:]"$]+'
+npm _authToken|_authToken=[^[:space:]"$]+
+GitLab token|glpat-[A-Za-z0-9_-]{20,}
+Google API key|AIza[0-9A-Za-z_-]{35}
+curl -u 帳密|curl[^"]*[[:space:]](-u|--user)[[:space:]]+[^[:space:]":$*]+:[^[:space:]"$*]+
+PGPASSWORD|PGPASSWORD=[^[:space:]"$*]+
+通用 KEY／TOKEN 變數|(API_KEY|APIKEY|ACCESS_TOKEN|AUTH_TOKEN|SECRET_KEY|CLIENT_SECRET|PASSWORD)=[^[:space:]"$*]{8,}
+--token 參數|--(token|api-key|password)[= ][^[:space:]"$*-][^[:space:]"$*]{7,}'
 
 hits=""
 scanned=0

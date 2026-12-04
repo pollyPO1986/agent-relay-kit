@@ -28,4 +28,4 @@
 - [ ] 沒有寫進私人路徑（`/Users/…`）或私人 repo 名
 - [ ] 一個規則只住一個檔：同樣的內容沒有在第二處寫全文，另一處只放指標
 - [ ] 改了有變更紀錄表的檔，已補一列說明
-- [ ] CI 的 `check-doc-refs`、`markdownlint` 通過
+- [ ] CI 的 `check-doc-refs`、`markdownlint`、`shell-checks` 通過
