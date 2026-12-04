@@ -26,7 +26,7 @@
 - **hook command 不要寫死 agent-relay-kit 的絕對路徑（踩坑）**：`user-settings-fragment.json` 原本寫
   本機絕對路徑（`<家目錄>/<本 repo 路徑>/hooks/…`），另一台機器（repo 在不同路徑）合併時沒改，每則訊息跳
   `UserPromptSubmit hook error … No such file or directory`，需求卡、機密掃描、HANDOFF 提醒全數失效。**做法**：`bootstrap.sh` 佈署
-  `~/.claude/workflow-hooks` → repo `hooks/`，command 一律寫 `"$HOME/.claude/workflow-hooks/<腳本>"`（hook 經 `/bin/sh` 執行，錯誤訊息即證據，`$HOME` 會展開；外層雙引號保留）。
+  `~/.claude/agent-relay-hooks` → repo `hooks/`，command 一律寫 `"$HOME/.claude/agent-relay-hooks/<腳本>"`（hook 經 `/bin/sh` 執行，錯誤訊息即證據，`$HOME` 會展開；外層雙引號保留）。
   新增 hook 腳本放 `hooks/` 即可，不用動 bootstrap。❌ 反例：合併 fragment 時讓模型把 `$HOME` 展開成本機絕對路徑——換機又壞。
 
 - **settings 明文機密：「Yes, and don't ask again」會把指令規則寫進設定檔（官方 permissions 文件查證）。**
@@ -104,14 +104,15 @@
 
     B／C 是關鍵：**沒有 CLAUDE.md 時它一樣不載**，所以連「備援檔」都不是，是**完全不讀**。
   - **為什麼會誤判**（我當場踩過一次）：binary 裡確實找得到 `Claude Code hardcodes CLAUDE.md / AGENTS.md discovery.` 這句，但它的出處是 **Codex 設定匯入器**在解釋「Codex 的 `project_doc_fallback_filenames` 沒有對應物」的說明文字，不是載入邏輯。全 7 處 `AGENTS.md` 字串的角色只有兩種，都不是執行期載入：①`/init` 提示詞把它當**別家工具的設定檔**參考一次；②Codex 匯入器把它**轉寫成** `CLAUDE.md`（`src: AGENTS.md → target: CLAUDE.md`）——要轉寫，正說明它本身不能用。**教訓：binary 裡的散文字串不是行為證據，只有跑起來觀察到的才算**（同 §6→§7 驗證心法）。
-  - **正確做法（要拆分 CLAUDE.md 時）**：①每次都要生效但想分檔管理 → **`@import`**（如 CLAUDE.md 末行 `@~/.claude/personal/<專案名>.md`）；②按需讀取、不佔常駐 context → **路由指標**（CLAUDE.md 只寫路由表，內容住 `.claude/rules/*.md`）。兩者本 repo 都已在用。⚠️ ②要靠使用者層 `claudeMdExcludes` 才成立——`.claude/rules/` 預設會整夾開場載入，見下一條。
+  - **正確做法（要拆分 CLAUDE.md 時）**：①每次都要生效但想分檔管理 → **`@import`**（如 CLAUDE.md 末行 `@~/.claude/personal/<專案名>.md`）；②按需讀取、不佔常駐 context → **路由指標**（CLAUDE.md 只寫路由表，內容住 Claude Code 不會自動載入的位置，例如本 repo 的 `~/.claude/agent-relay-rules/`）。兩者本 repo 都已在用。⚠️ ②的內容不能放專案的 `.claude/rules/`——那裡預設會整夾開場載入，見下一條。
 
 - **`.claude/rules/` 底下的檔預設開場全部載入，不是按需讀取（官方 `code.claude.com/docs/en/memory`；作者專案實測）**
-  - **踩坑情境**：本制度把 rules 佈署成 `<專案>/.claude/rules` → agent-relay-kit `rules/`，原意是「路由表指過去、需要時才讀」。官方原文：「Rules without paths frontmatter are loaded at launch with the same priority as .claude/CLAUDE.md」「All `.md` files are discovered recursively」——沒有 `paths` frontmatter 的檔每個 session 開場都載入，子資料夾也算；指向工作目錄外的 symlink 在核准 external imports 後同樣載入。
+  - **踩坑情境**：本制度早期把 rules 佈署成 `<專案>/.claude/rules` → agent-relay-kit `rules/`，原意是「路由表指過去、需要時才讀」。官方原文：「Rules without paths frontmatter are loaded at launch with the same priority as .claude/CLAUDE.md」「All `.md` files are discovered recursively」——沒有 `paths` frontmatter 的檔每個 session 開場都載入，子資料夾也算；指向工作目錄外的 symlink 在核准 external imports 後同樣載入。
   - **實測**（作者專案主 checkout，`claude -p "/context"`）：Memory files 19 檔 111.4k，其中 rules 14 檔共 79.2k（最大 `COLLABORATION_PROTOCOLS.md` 13.9k）。worktree 的 `.claude/` 沒有 rules 連結，同專案只有 5 檔 32.4k——主 checkout 與 worktree 行為不一致。
-  - **做法**：使用者層 `~/.claude/settings.json` 加 `"claudeMdExcludes": ["**/agent-relay-kit/rules/**"]`（鏡像在 `user-settings-fragment.json`）。官方：比對絕對路徑、可比對 symlink 的目標。加上後同一 session 量測降到 5 檔 32.4k；`/memory` 與 `/context` 列出的就是 symlink 目標路徑。rules 改成照全域個人層 §0 路由表按需讀取，主 checkout 與 worktree 一致。
-  - **pattern 為什麼不寫 `**/.claude/rules/**`**：會連別的專案自己的 rules 一起排除（例：某後端 repo 的 `.claude/rules/models.md`；那份有 `paths:`，本來就只在讀到對應檔時才載入）。repo clone 成別的資料夾名時，pattern 要跟著改。
-  - **複驗法**：專案主 checkout 跑 `claude -p "/context"`，Memory files 列表不該出現 `agent-relay-kit/rules/`；出現＝排除失效（設定沒合進 settings、或 repo 資料夾改名）。
+  - **第一版做法（已淘汰）**：使用者層 `claudeMdExcludes` 排除 `**/agent-relay-kit/rules/**`。能擋住開場載入，但留下兩個問題：①沒合併這條設定就整包載入，bootstrap 也不檢查 ②專案的 `.claude/rules` 位置被本制度佔走——專案自己有 `.claude/rules/` 真資料夾時（例：某後端 repo 用有 `paths:` 的規則檔），bootstrap 會把它備份成 `.bak-*` 再換成連結，專案規則就此失效。
+  - **現行做法**：`bootstrap.sh` 把 rules 佈署到使用者層 `~/.claude/agent-relay-rules`（Claude Code 不會自動載入這個位置），全域個人層 §0 路由表指過去、需要時才 Read；專案的 `.claude/rules` 一律不碰，舊版留下的「指向本 repo `rules/` 的連結」由 bootstrap 移除。主 checkout 與 worktree 行為一致，不再需要 `claudeMdExcludes`。
+  - **讀檔要加 Read 允許規則（實測）**：`~/.claude/` 不在專案工作目錄裡，預設模式下 Read 會跳權限詢問（`claude -p --permission-mode default` 實測被拒）。而且**經 symlink 讀檔時，連結路徑和目標路徑都要符合 allow 規則**：只允許 `Read(~/.claude/agent-relay-rules/**)` 仍被拒，再加目標路徑才放行。目標路徑每台機器不同，片段用絕對路徑萬用字元 `Read(//**/agent-relay-kit/rules/**)`（實測可放行，且不會放行 repo 裡 `rules/` 以外的檔）。hooks 入口同理兩條。四條都在 `user-settings-fragment.json` 的 `permissions.allow`；repo clone 成別的資料夾名時，`//**/agent-relay-kit/` 那兩條要跟著改（bootstrap 結尾會提醒）。
+  - **複驗法**：①開場不載入：專案主 checkout 跑 `claude -p "/context"`，Memory files 列表不該出現 `agent-relay-kit/rules/` ②讀檔不詢問：任一專案跑 `claude -p --permission-mode default --output-format json "Use the Read tool to read ~/.claude/agent-relay-rules/KNOWN_ISSUES.md and reply with its first line"`，輸出的 `permission_denials` 要是空陣列。
   - **10 秒複驗法（升版後想依賴 AGENTS.md 必須重測，別信本條的日期）**：空資料夾放一份 `AGENTS.md` 寫個獨特字串，`claude -p "重複 <該字串> 的值，不要用工具"`；答得出來＝該版本開始支援了，回來改本條。
 
 - **CLAUDE.md 與 `@import` 檔裡的 HTML 註解不會進 context（實測定性；headless `-p`、sonnet、作者專案主 repo）**
@@ -158,3 +159,4 @@
 | 2026-11-30 | 保鮮掃描修正：檔頭「附日期與證據」改成「附證據（出處、版本號），日期只寫在變更紀錄」，跟 `CODING_STYLE.md` §6-1 對齊。 |
 | 2026-12-03 | 改名：repo 名 `claude-workflow` → `agent-relay-kit`（內文全改；變更紀錄表保留舊名，那是歷史）。 |
 | 2026-12-04 | §3「`/skills` 選單可能把 symlink 換成真檔」（未驗證）改寫成「Claude Code 拒絕經過 symlink 寫專案的 settings 檔」：在 Claude Code 2.1.332 安裝檔的程式碼查到 `localSettings`／`projectSettings` 寫入不允許經過 symlink（`O_NOFOLLOW`＋`SymlinkWriteRefusedError`），是拒寫、不是換成真檔；補症狀、改母本的做法、重驗查法。§1「settings 明文機密」條加指標。緣起：使用者在 symlink 佈署的專案選「以後都允許」時存檔失敗。 |
+| 2026-12-04 | 制度檔佈署位置搬家：§6「`.claude/rules/` 開場全部載入」條改寫——`claudeMdExcludes` 做法淘汰（會佔走專案自己的 `.claude/rules`，bootstrap 還會把專案真資料夾備份掉），改佈署到使用者層 `~/.claude/agent-relay-rules`；補 Read 允許規則實測（經 symlink 讀檔時連結與目標路徑都要允許，目標用 `//**/agent-relay-kit/…` 萬用字元）與複驗法。§1 hook 入口改名 `~/.claude/agent-relay-hooks`；§6 AGENTS.md 條「正確做法②」同步。緣起：技術審查發現 bootstrap 會覆蓋專案自有的 `.claude/rules/`。 |

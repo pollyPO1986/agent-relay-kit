@@ -25,7 +25,7 @@ m="$(cat ~/.claude/state/token-usage.last 2>/dev/null)"; [ "$m" = "$(date +%Y-%m
 ```
 
 - `DONE`＝本月已經跑過，回報裡不提。
-- `PENDING`＝在回報加一行提醒（格式見步驟 4），**不要自己跑**，使用者說「跑用量盤點」才跑。腳本路徑由 hook 入口反推，不寫死：`"$(cd -P ~/.claude/workflow-hooks/.. && pwd)/tools/token-usage.sh"`；跑完腳本會自己寫入本月記號。判讀與回報內容見 agent-relay-kit `rules/MAINTENANCE_AND_LETTER.md` §一-6。
+- `PENDING`＝在回報加一行提醒（格式見步驟 4），**不要自己跑**，使用者說「跑用量盤點」才跑。腳本路徑由 hook 入口反推，不寫死：`"$(cd -P ~/.claude/agent-relay-hooks/.. && pwd)/tools/token-usage.sh"`；跑完腳本會自己寫入本月記號。判讀與回報內容見 agent-relay-kit `rules/MAINTENANCE_AND_LETTER.md` §一-6。
 - 這一步不管步驟 2 有沒有缺項都要做。
 
 ### 2. 定位 HANDOFF.md（三跳，任一跳失敗＝停）

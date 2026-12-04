@@ -17,13 +17,13 @@ agent-relay-kit/
 ├── README.en.md                    ← README.md 的英文譯本（母本是 README.md；改 README.md 要同步改這份）
 ├── CLAUDE.md                       ← 本 repo 的 session 入口條款（開在這個資料夾的 AI 先讀這份）
 ├── bootstrap.sh                    ← 冪等 symlink 佈署腳本（多專案：./bootstrap.sh <專案名> [目標路徑]；收編個人層：--adopt）
-├── user-settings-fragment.json     ← 使用者層設定片段（permissions／hooks／claudeMdExcludes，內容見片段 `_comment`；合併進 ~/.claude/settings.json）
+├── user-settings-fragment.json     ← 使用者層設定片段（permissions.allow／permissions.ask／hooks，內容見片段 `_comment`；合併進 ~/.claude/settings.json）
 ├── .github/workflows/doc-refs.yml  ← CI：每個 PR 與 push 到 master 時跑 checkDocRefs（只掃本 repo）與 checkReadmeSync，文件引用斷掉或兩語系 README 結構不同步就失敗
 ├── .github/workflows/markdown-lint.yml ← CI：同樣時機跑 markdownlint-cli2，只檢查 Markdown 格式、不改檔
 ├── .github/ISSUE_TEMPLATE/         ← Issue 表單：只有「問題回報」一種（中英並列），關閉空白 Issue
 ├── .markdownlint-cli2.jsonc        ← 上面那道格式檢查的規則開關（每條關掉的規則都寫了理由）；只給 CI 用、不佈署到專案
 ├── templates/                      ← 個人層範本（PERSONAL_GLOBAL／PERSONAL_PROJECT；沒有個人層母本目錄時 bootstrap 從這裡複製真檔）＋ HANDOFF 範本（`/setup` 建換窗檔用）
-├── hooks/                          ← hooks 腳本（筆記模組：PostCompact 寫 HANDOFF 自動快照、SessionStart(compact) 提醒先讀 HANDOFF；需求卡：SessionStart／UserPromptSubmit 注入 task-card；機密掃描：SessionStart 掃 settings 明文機密；指令守門：PreToolUse 攔 sed -i 與裸呼叫 python；由 user-settings-fragment.json 以 $HOME/.claude/workflow-hooks/<腳本> 這個固定入口掛載）
+├── hooks/                          ← hooks 腳本（筆記模組：PostCompact 寫 HANDOFF 自動快照、SessionStart(compact) 提醒先讀 HANDOFF；需求卡：SessionStart／UserPromptSubmit 注入 task-card；機密掃描：SessionStart 掃 settings 明文機密；指令守門：PreToolUse 攔 sed -i 與裸呼叫 python；由 user-settings-fragment.json 以 $HOME/.claude/agent-relay-hooks/<腳本> 這個固定入口掛載）
 ├── tools/                          ← 個人工具（checkDocRefs.mjs 文件引用機械檢查、checkReadmeSync.mjs 兩語系 README 結構比對、token-usage.sh 用量盤點；零依賴）
 ├── docs/                           ← 安裝佈署說明、設計說明、PR 範本（給人看；非制度檔、不佈署、不進 symlink）
 │   ├── SETUP.md                    ← 安裝、佈署模型、個人層母本目錄、新機建置、日常使用時機、接入新專案
@@ -40,7 +40,7 @@ agent-relay-kit/
 │   └── audit-workflow/SKILL.md     ← /audit-workflow：制度保鮮掃描（事實清單比對＋物證驗證＋分級回報，拍板才修）
 ├── agents/                         ← 使用者層自訂 subagent 定義母本（佈署到 ~/.claude/agents/，跨專案、所有 worktree 生效）
 │   └── code-reviewer.md            ← 慣例層審查員（唯讀；對 diff 逐項勾稽專案 review-checklist，不做機器層）
-├── rules/                          ← 通用層（換專案仍成立的制度）
+├── rules/                          ← 通用層（換專案仍成立的制度；佈署到 ~/.claude/agent-relay-rules，照路由表按需讀取）
 │   ├── COLLABORATION_PROTOCOLS.md  ← commit/筆記/換窗/語言/worktree/套件協定
 │   ├── CODING_STYLE.md             ← 註解/CSS kebab/SCSS 分組/colocation
 │   ├── CODE_REVIEW.md              ← /code-review 時機表＋審查兩層制

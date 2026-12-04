@@ -81,7 +81,7 @@ audit 前或日常想快篩時跑 `node tools/checkDocRefs.mjs --repo <主repo> 
 
 **觸發機制**：`/ko` 每次都檢查 `~/.claude/state/token-usage.last`（內容是 `YYYY-MM`），不是本月就在核銷回報裡提醒一行；**只提醒、不代跑**，使用者說「跑用量盤點」才跑（或使用者隨時點名）。腳本跑完會自己寫入本月記號，當月不再提醒。記號存在每台電腦的家目錄、不進版控，所以每台電腦各自提醒一次。（只寫「每月第一個工作 session 跑」的舊寫法從來沒有觸發過：沒有機制去讀，模型也無從判斷是不是本月第一次。）
 
-跑法：`bash tools/token-usage.sh 4`（本 repo 根目錄；回看 4 完整週＋本週；在其他專案時路徑用 `"$(cd -P ~/.claude/workflow-hooks/.. && pwd)/tools/token-usage.sh"`），把「各週等值成本趨勢＋模型佔比＋成本/活躍日」摘要回報使用者。判讀基準：cache read 佔 token 量 9 成以上＝正常（快取健康）；單週等值成本超過近期常態 2 倍、或成本/活躍日持續走高＝點出可能原因（session 過長未換窗、subagent 未分層、特殊工作期），供使用者決定是否調整調度配置（`MODEL_DISPATCH.md`）。美元數字是 API 牌價等值、非訂閱實際扣量——只當趨勢錨，不當帳單。結果不強制落檔；使用者要留底時寫入該專案外部筆記。
+跑法：`bash tools/token-usage.sh 4`（本 repo 根目錄；回看 4 完整週＋本週；在其他專案時路徑用 `"$(cd -P ~/.claude/agent-relay-hooks/.. && pwd)/tools/token-usage.sh"`），把「各週等值成本趨勢＋模型佔比＋成本/活躍日」摘要回報使用者。判讀基準：cache read 佔 token 量 9 成以上＝正常（快取健康）；單週等值成本超過近期常態 2 倍、或成本/活躍日持續走高＝點出可能原因（session 過長未換窗、subagent 未分層、特殊工作期），供使用者決定是否調整調度配置（`MODEL_DISPATCH.md`）。美元數字是 API 牌價等值、非訂閱實際扣量——只當趨勢錨，不當帳單。結果不強制落檔；使用者要留底時寫入該專案外部筆記。
 
 ## 二、給未來 session 的信（Fable 5）
 
