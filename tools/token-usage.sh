@@ -29,7 +29,10 @@ dow=$(date +%u)
 this_monday=$(date -v-$((dow - 1))d +%Y-%m-%d)
 W0_START=$(date -j -f "%Y-%m-%d %H:%M:%S" "${this_monday} 00:00:00" +%s)
 BASE=$((W0_START - WEEKS * 604800))
-TZ_OFF=$(( $(date +%z | sed 's/^+//; s/^0*//; s/00$//') * 3600 ))
+# 時區位移（秒）：%z 形如 +0800／-0330／+0000，時與分分開算（10# 避免 08、09 被當八進位）
+TZ_RAW="$(date +%z)"
+TZ_OFF=$(( 10#${TZ_RAW:1:2} * 3600 + 10#${TZ_RAW:3:2} * 60 ))
+[ "${TZ_RAW:0:1}" = "-" ] && TZ_OFF=$(( -TZ_OFF ))
 
 # 各 bucket 的顯示標籤（bucket WEEKS ＝ 本週至今）
 LABELS=""

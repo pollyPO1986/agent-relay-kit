@@ -244,7 +244,7 @@ Settings → Notifications 有開嗎；③其餘見 `rules/KNOWN_ISSUES.md`。
 
 ### 需要跑 `tools/` 的情境（在終端機跑，或請模型代跑）
 
-三支都零依賴、只讀不改檔。完整參數與判讀方式只寫在權威處，這裡只列用途與時機。
+`checkDocRefs.mjs`、`checkReadmeSync.mjs` 只要 Node、零套件依賴、只讀不改檔；`token-usage.sh` 要 jq，跑完會寫一個本月記號檔 `~/.claude/state/token-usage.last`（給 `/ko` 判斷要不要提醒），不改任何專案檔。完整參數與判讀方式只寫在權威處，這裡只列用途與時機。
 
 **`tools/checkDocRefs.mjs`——文件引用機械檢查**
 
