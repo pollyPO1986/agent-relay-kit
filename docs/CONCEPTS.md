@@ -21,6 +21,7 @@ agent-relay-kit/
 ├── .github/workflows/doc-refs.yml  ← CI：每個 PR 與 push 到 master 時跑 checkDocRefs（只掃本 repo）與 checkReadmeSync，文件引用斷掉或兩語系 README 結構不同步就失敗
 ├── .github/workflows/markdown-lint.yml ← CI：同樣時機跑 markdownlint-cli2，只檢查 Markdown 格式、不改檔
 ├── .github/workflows/shell-checks.yml ← CI：同樣時機跑 shellcheck（bootstrap.sh、hooks/、tools/、tests/）與 bash-guard 回歸測試
+├── .github/dependabot.yml          ← 每週檢查 workflow 用到的 Actions 有沒有新版，有就開一個 PR（連 SHA 與版本註解一起更新）
 ├── .github/ISSUE_TEMPLATE/         ← Issue 表單：只有「問題回報」一種（中英並列），關閉空白 Issue
 ├── .markdownlint-cli2.jsonc        ← 上面那道格式檢查的規則開關（每條關掉的規則都寫了理由）；只給 CI 用、不佈署到專案
 ├── templates/                      ← 個人層範本（PERSONAL_GLOBAL／PERSONAL_PROJECT；沒有個人層母本目錄時 bootstrap 從這裡複製真檔）＋ HANDOFF 範本（`/setup` 建換窗檔用）

@@ -1,0 +1,14 @@
+# Dependabot：每週檢查 .github/workflows/ 用到的 GitHub Actions 有沒有新版，有就開 PR。
+# workflow 裡的 action 都釘在 commit SHA（防止標籤被改指到惡意程式），Dependabot 會連 SHA 與尾端
+# 版本註解（# v7.0.1）一起更新。所有 action 的更新併成一個 PR，照一般 PR 流程 review、等 CI、合併。
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
