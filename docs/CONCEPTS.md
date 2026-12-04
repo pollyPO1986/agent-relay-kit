@@ -30,6 +30,7 @@ agent-relay-kit/
 │   ├── CONCEPTS.md                 ← 本檔：設計、名詞、流程重點、筆記 profile、可攜性
 │   ├── CLAUDE_CODE_MECHANICS.md    ← Claude Code 可組裝零件原理（五種零件的載入時機／context 成本／規則位階；動制度檔前的前置知識）
 │   ├── PORTABILITY_PLAYBOOK.md     ← 可攜性手冊（新機／新專案佈署走法）
+│   ├── RELEASING.md                ← 版號判準（「不動手會不會壞」四類）、發版步驟、Release 升級須知格式
 │   └── PULL_REQUEST_TEMPLATE.md    ← GitHub 開 PR 時自動帶入的內文範本
 ├── skills/                         ← 使用者層自訂 skills 母本（佈署到 ~/.claude/skills/，跨專案、所有 worktree 生效）
 │   ├── ko/SKILL.md                 ← /ko：新 session 開場定向儀式（讀 HANDOFF.md＋核銷回報才開工；不問、缺檔即停）

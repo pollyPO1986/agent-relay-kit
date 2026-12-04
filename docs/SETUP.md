@@ -111,6 +111,20 @@ git clone https://github.com/pollyPO1986/agent-relay-kit.git
 git clone <專案 repo 網址> my-app
 ```
 
+#### 釘住版本
+
+`git clone` 拿到的是 master 最新內容。想固定在某個發行版本，到 agent-relay-kit 資料夾切到該版的 tag：
+
+```bash
+cd ~/projects/agent-relay-kit
+git tag --list            # 看有哪些版本
+git checkout vX.Y.Z       # 切到該版（Git 會提示目前是 detached HEAD，這是正常的）
+```
+
+制度檔是用 symlink 直接讀這個資料夾，所以切到哪一版，所有專案就照哪一版的規則跑。之後要升級，先看
+GitHub Release 說明的「升級須知」，再 `git checkout` 新的 tag；要回到最新內容就 `git checkout master`
+再 `git pull`。版號的意思見 `docs/RELEASING.md` §1：0.x 期間第二碼變了，代表升級要自己動手。
+
 接著照你專案自己的說明裝相依（例：Node 專案先 `nvm use <版本>` 再 `npm install`，版本看該專案的 `project-facts.md`）。
 
 ### 第 3 步：跑佈署腳本
