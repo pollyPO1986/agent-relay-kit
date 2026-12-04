@@ -11,6 +11,8 @@
 #   ./bootstrap.sh --no-adopt <專案名> <目標路徑>
 #     - 明說「只要範本模式、不收編」。只有在下方「疑似漏了 --adopt」預檢擋下、而你確定不要收編時才需要。
 #   不帶參數＝印本說明後退出（不預設任何專案）
+#   專案名只收英數與 . _ -，不以 _ 或 . 開頭（會拿去組路徑）；PERSONAL_SETTINGS_DIR 與目標路徑給相對路徑時
+#   先轉成絕對路徑再建連結（相對路徑的 symlink 會從連結所在位置算，變成死連結）。
 #   環境變數 PERSONAL_SETTINGS_DIR＝個人層母本目錄（裡面放 _global.md 與 <專案名>/；預設 <本 repo>/projects，不存在＝範本模式）
 #   目標路徑的讀取順序：參數 > <母本目錄>/<名>/deploy-target.<主機短名> > deploy-target.default（同一專案在多台機器路徑不同時用前者覆蓋）
 #   預檢：動任何檔之前，若 ~/.claude/personal/ 底下有「照這次設定會被原地保留」的死連結 → 報錯停下（不靜默略過）。
@@ -38,6 +40,7 @@
 #                                  "$HOME/.claude/agent-relay-hooks/<腳本>"，repo 放哪台機器、哪個位置都不用改設定。
 #                                  舊入口 ~/.claude/workflow-hooks 在 ~/.claude/settings.json 不再提到它之後才移除）
 #   結尾檢查 ~/.claude/settings.json（只警告、不改檔）：hooks 是否走新入口、Read 允許規則是否已合併。
+#   結尾列出使用者層（skills／agents／personal／agent-relay-*）指向本 repo 或母本目錄、但目標已不存在的死連結（只列、不刪）。
 # 跑完後：到專案目錄開 Claude Code 打 /setup（首次填語言／筆記 profile／筆記位置）。
 set -euo pipefail
 
@@ -48,7 +51,13 @@ else
   PROJECTS_SRC="預設值；這個 shell 沒有設 PERSONAL_SETTINGS_DIR"
 fi
 PROJECTS_DIR="${PERSONAL_SETTINGS_DIR:-${REPO_DIR}/projects}"
-case "${PROJECTS_DIR}" in "~"*) PROJECTS_DIR="${HOME}${PROJECTS_DIR#\~}" ;; esac
+case "${PROJECTS_DIR}" in \~*) PROJECTS_DIR="${HOME}${PROJECTS_DIR#\~}" ;; esac
+# symlink 的目標要是絕對路徑：給相對路徑會建出「從連結所在位置算」的死連結，畫面卻顯示建立成功
+if [ -d "${PROJECTS_DIR}" ]; then
+  PROJECTS_DIR="$(cd "${PROJECTS_DIR}" && pwd)"
+else
+  case "${PROJECTS_DIR}" in /*) ;; *) PROJECTS_DIR="$(pwd)/${PROJECTS_DIR}" ;; esac
+fi
 HOST_SHORT="$(hostname -s 2>/dev/null || echo unknown)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PERSONAL_DIR="${HOME}/.claude/personal"
@@ -94,6 +103,12 @@ if [ $# -lt 1 ]; then
 fi
 PROJECT="$1"
 TARGET="${2:-}"
+# 專案名會拿去組路徑（母本資料夾、~/.claude/personal/<名>.md）：只收英數與 . _ -，不以 _ 或 . 開頭
+# （_ 開頭是 _global.md 這類共用檔；含 / 或 .. 會跑出母本目錄）
+case "${PROJECT}" in
+  ''|_*|.*|*[!A-Za-z0-9._-]*)
+    die "專案名「${PROJECT}」不合法：只能用英數與 . _ -，且不能以 _ 或 . 開頭（例：my-app、vue_nuxt.hw）" ;;
+esac
 PROJ="${PROJECTS_DIR}/${PROJECT}"
 TEMPLATE_MODE=0
 
@@ -136,6 +151,7 @@ if [ ! -d "${TARGET}" ]; then
   echo "❌ 目標專案目錄不存在：${TARGET}" >&2
   exit 1
 fi
+TARGET="$(cd "${TARGET}" && pwd)"   # 同 PROJECTS_DIR：相對路徑轉絕對，連結與 deploy-target 才不會依執行位置而變
 
 # ── 預檢：個人層走「自範本複製（已存在不覆蓋）」的那幾個檔，若是死連結＝會被原地保留、bootstrap 卻顯示成功。
 #    動任何檔之前先停下（緣起：_global.md 指向已刪除的舊母本，重跑 bootstrap 沒修好也沒報錯）。
@@ -354,6 +370,21 @@ if git -C "${TARGET}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   if ! git -C "${TARGET}" check-ignore -q ".claude/settings.local.json" 2>/dev/null; then
     echo "⚠️  .claude/settings.local.json 未被 gitignore——請確認專案 .gitignore（個人設定不入專案版控）"
   fi
+fi
+
+# 5-1) 死連結清單（只列、不刪）：本 repo 刪掉或改名 skill／agent 後，舊連結會留在使用者層
+DEAD_REPO_LINKS=""
+for l in "${HOME}/.claude/skills"/* "${HOME}/.claude/agents"/* "${HOME}/.claude/personal"/* \
+         "${HOME}/.claude/agent-relay-rules" "${HOME}/.claude/agent-relay-hooks"; do
+  [ -L "${l}" ] || continue
+  [ -e "${l}" ] && continue
+  case "$(readlink "${l}")" in
+    "${REPO_DIR}"/*|"${PROJECTS_DIR}"/*) DEAD_REPO_LINKS="${DEAD_REPO_LINKS}   ${l} → $(readlink "${l}")\n" ;;
+  esac
+done
+if [ -n "${DEAD_REPO_LINKS}" ]; then
+  echo "⚠️  下列連結指向本 repo 或母本目錄裡已不存在的檔（多半是改名或刪除後的殘留），確認後可 rm 掉："
+  printf '%b' "${DEAD_REPO_LINKS}"
 fi
 
 # 6) 使用者層 settings 檢查（只警告、不代改）——沒合併片段時 hooks 不會跑、讀規則檔每次都跳權限詢問

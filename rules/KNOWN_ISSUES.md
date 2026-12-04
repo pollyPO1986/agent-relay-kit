@@ -63,7 +63,7 @@
 - symlink 全是絕對路徑；搬動 agent-relay-kit 資料夾位置後要重跑
   `bootstrap.sh`（它會備份舊 link 重接）。
 - 「模型好像忘了規範」時，先 `ls -la` 驗 symlink 有沒有斷，再懷疑別的。
-- **刪掉或改名 `agents/<名>.md` 後，`~/.claude/agents/` 會留下死 symlink，bootstrap 不會清。** bootstrap 對 agents 是逐檔建連結（`bootstrap.sh` 2-2 段），它的死連結預檢只查 `~/.claude/personal/`。查法：`find ~/.claude/agents -maxdepth 1 -type l ! -exec test -e {} \; -print`，有輸出就是死連結；確認是本 repo 的舊檔後，用 `rm` 刪掉那條連結（不要刪到非本 repo 管理的 agent）。
+- **刪掉或改名 `agents/<名>.md`（或 `skills/<名>/`）後，使用者層會留下死 symlink，bootstrap 只列出、不刪。** bootstrap 對 agents、skills 是逐項建連結（`bootstrap.sh` 2-1、2-2 段），舊名的連結不會自己消失；重跑 bootstrap 時結尾會列出「指向本 repo 或母本目錄、但目標已不存在」的連結，刪不刪由你決定（避免誤刪非本 repo 管理的東西）。手動查法：`find ~/.claude/agents -maxdepth 1 -type l ! -exec test -e {} \; -print`，有輸出就是死連結；確認是本 repo 的舊檔後，用 `rm` 刪掉那條連結（不要刪到非本 repo 管理的 agent）。
 - **Claude Code 拒絕經過 symlink 寫專案的 settings 檔：「以後都允許」存不進 symlink 佈署的 `.claude/settings.local.json`。**
   - 症狀：權限提示選「Yes, and don't ask again」後跳出 `Couldn't save this change to <專案>/.claude/settings.local.json, so it may stop applying when settings change or Claude Code restarts. Check that the file holds valid JSON and that you can write to it and its folder…`。錯誤訊息叫你查 JSON 和寫入權限，但兩者都正常；symlink 還在，沒被換成真檔。這條規則只在當次 session 有效。
   - 機制（Claude Code 2.1.332 安裝檔內的程式碼查證；官方文件沒寫原因）：寫 settings 時，`localSettings`（`settings.local.json`）與 `projectSettings`（`settings.json`）都設成不允許經過 symlink，開檔帶 `O_NOFOLLOW`，碰到 symlink 就丟 `SymlinkWriteRefusedError` 拒寫；連上層資料夾也逐層檢查，`.claude/` 本身是 symlink 一樣被拒。只有使用者層 `~/.claude/settings.json`（以及位在 Claude Code 設定資料夾裡的檔）允許經過 symlink 寫入。程式裡有一段「拒寫後改走 symlink 重試」的備援，但這一版的開關寫死成關閉。官方 settings 文件只寫到結果：寫不進去時（例「links it to a read-only copy」）「the change applies to the current session」，沒寫 symlink 會被拒。容易混淆的另一條：git 追蹤中的 `settings.local.json` 也只在本次 session 生效（CHANGELOG 2.1.323），但它看的是專案 repo 自己的 index，symlink 佈署時該檔被 gitignore、不會走那條。改版後行為可能變，懷疑時用下面的查法重驗。
@@ -160,3 +160,4 @@
 | 2026-12-03 | 改名：repo 名 `claude-workflow` → `agent-relay-kit`（內文全改；變更紀錄表保留舊名，那是歷史）。 |
 | 2026-12-04 | §3「`/skills` 選單可能把 symlink 換成真檔」（未驗證）改寫成「Claude Code 拒絕經過 symlink 寫專案的 settings 檔」：在 Claude Code 2.1.332 安裝檔的程式碼查到 `localSettings`／`projectSettings` 寫入不允許經過 symlink（`O_NOFOLLOW`＋`SymlinkWriteRefusedError`），是拒寫、不是換成真檔；補症狀、改母本的做法、重驗查法。§1「settings 明文機密」條加指標。緣起：使用者在 symlink 佈署的專案選「以後都允許」時存檔失敗。 |
 | 2026-12-04 | 制度檔佈署位置搬家：§6「`.claude/rules/` 開場全部載入」條改寫——`claudeMdExcludes` 做法淘汰（會佔走專案自己的 `.claude/rules`，bootstrap 還會把專案真資料夾備份掉），改佈署到使用者層 `~/.claude/agent-relay-rules`；補 Read 允許規則實測（經 symlink 讀檔時連結與目標路徑都要允許，目標用 `//**/agent-relay-kit/…` 萬用字元）與複驗法。§1 hook 入口改名 `~/.claude/agent-relay-hooks`；§6 AGENTS.md 條「正確做法②」同步。緣起：技術審查發現 bootstrap 會覆蓋專案自有的 `.claude/rules/`。 |
+| 2026-12-04 | §3 死連結條：bootstrap 改成重跑時在結尾列出指向本 repo 或母本目錄的死連結（只列不刪），範圍從 agents 擴到 skills。 |
