@@ -75,7 +75,7 @@
   3. worktree 內跑該專案 `CLAUDE.md` 寫的 worktree 初始化指令（例：作者專案的 `npm run init:worktree`——防呆限 worktrees 目錄＋symlink 主 repo `.env`＋`npm install`）；node 類指令前置 `nvm use <版本>`，版本依該專案 `project-facts.md` 環境節。
   4. 新 session 打 `/ko`（含該專案個人層登記的 ko 例行檢查，例：`git fetch origin master` 對時＋merge-base 驗證）。
 - **編輯路徑**：在 worktree 工作時，Edit／Write 的 file_path 一律指 worktree 目錄——「dev server 跑哪個目錄、就改哪個目錄的檔」；讀參考檔用主 repo 路徑沒關係。專案 `CLAUDE.md` 與 `docs/` 已入版控＝真檔隨 git 進每個 worktree，在 worktree 直接改。
-  例外（個人層制度檔）：`.claude/rules/`、`.claude/project-rules/`、`.claude/settings.local.json` 是 gitignored 的 symlink，要改就改母本路徑（Edit 工具拒寫 symlink）。
+  例外（個人層制度檔）：`.claude/project-rules/`、`.claude/settings.local.json` 是 gitignored 的 symlink（通用制度檔在 `~/.claude/agent-relay-rules/`，也是 symlink），要改就改母本路徑（Edit 工具拒寫 symlink）。
 - **worktree 的 settings 複本**：CLI 建 worktree 時只生成**含 MCP 設定的最小快照**（不含 hooks／permissions），所以通知與 commit 攔截放使用者層；`bootstrap.sh` 會把快照換成指向母本的 symlink（建新 worktree 後重跑一次，整潔優化）。
 - git stash 全 worktree 共享，避免 bare `git stash`／`pop`；要暫存改動優先用 WIP commit。
 - **worktree 回收序列（合併回主 repo／milestone 收尾，依序執行）**：
@@ -176,3 +176,4 @@
 | 2026-11-24 | 公開化精簡（本文 245 → 161 行）：§3 HANDOFF 骨架搬到 `templates/HANDOFF.template.md`、刪開頭歷史說明；§2 壓縮儀式只留原則，做法交給 profile 契約第 6 欄（刪舊 full 結構的 `archive/sessions-*` 動作與已移出的筆記壓縮 hook）；§1 狀態單源改指 profile 第 2 欄、通知縮成指標；§7 互動風格改指個人層 §2；§8 緣起改中性說法，病況移到使用者全域個人層；其餘併掉換行、修 §5 單例條漏改的 port 3000。規則本體不變。 |
 | 2026-11-30 | 保鮮掃描修正：§5 新 worktree 起手序列第 2 步改寫成實際指令（在 claude-workflow 根目錄跑 `./bootstrap.sh <專案名> <主 repo 路徑>`），原文「主 repo root 跑」字面會誤導。 |
 | 2026-12-03 | 改名：repo 名 `claude-workflow` → `agent-relay-kit`（內文全改；變更紀錄表保留舊名，那是歷史）。 |
+| 2026-12-04 | §6「worktree」條的個人層 symlink 例外拿掉 `.claude/rules/`：通用制度檔改佈署到使用者層 `~/.claude/agent-relay-rules/`，不再放進專案。 |

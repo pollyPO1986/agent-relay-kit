@@ -13,10 +13,10 @@
 | `~/.claude/CLAUDE.md`（追加一行）     | bootstrap 冪等追加 `@~/.claude/personal/_global.md`（檔不存在則建、已有該行跳過、不動其餘內容） |
 | `~/.claude/personal/<專案名>.md`       | `<個人層母本目錄>/<專案名>/PERSONAL.md`（專案個人層；由入版控的專案 CLAUDE.md 末行 `@~/.claude/personal/<專案名>.md` import 載入；同事機器沒這檔＝略過、不報錯（本機以 headless session 實測過、實際協作也觀察到；官方文件沒寫）；沒有母本時自 `templates/PERSONAL_PROJECT.template.md` 複製真檔） |
 | `<主repo>/.claude/settings.local.json` | `<個人層母本目錄>/<專案名>/settings.local.json`（有才連；含各 worktree）                                                                          |
-| `<主repo>/.claude/rules`               | `rules/`                                                                                                                                         |
+| `~/.claude/agent-relay-rules`（使用者層） | `rules/`（整夾連結；放使用者層＝所有專案、所有 worktree 讀同一處，不佔專案自己的 `.claude/rules`，也不會在 session 開場自動載入。模型照全域個人層 §0 路由表需要時才讀，讀檔免詢問要靠片段的 Read 允許規則；舊版建在 `<主repo>/.claude/rules` 的連結，重跑 bootstrap 會移除） |
 | `<主repo>/.claude/project-rules/*.md`  | 專案個人層剩餘文件（例：自訂筆記、操作備忘，逐檔連結；bootstrap 邏輯＝頂層所有 .md、CLAUDE.md 與 PERSONAL.md 除外）                        |
 | `~/.claude/skills/<名>`（使用者層）    | `skills/<名>/`（逐夾連結；**目前有 `ko`、`setup`、`audit-workflow`、`notes-lite`、`notes-topics` 五支工作流核心 skill**；領域 skill（例如前端規範）不住本 repo。放使用者層＝所有專案、所有 worktree 都吃得到）                                      |
-| `~/.claude/workflow-hooks`（使用者層） | `hooks/`（整夾連結；`~/.claude/settings.json` 的 hook command 一律寫 `"$HOME/.claude/workflow-hooks/<腳本>"`，換機器、換 repo 位置都不用改設定） |
+| `~/.claude/agent-relay-hooks`（使用者層） | `hooks/`（整夾連結；`~/.claude/settings.json` 的 hook command 一律寫 `"$HOME/.claude/agent-relay-hooks/<腳本>"`，換機器、換 repo 位置都不用改設定） |
 | `~/.claude/agents/<名>.md`（使用者層） | `agents/<名>.md`（逐檔連結；目前有 `code-reviewer`。改內容會被熱載入、免重開 session；只有「session 中途才首次建立 `agents/` 資料夾」那次要重開）  |
 
 ⚠️ **`<主repo>/CLAUDE.md` 不是 symlink**——三件事別搞混：
@@ -145,14 +145,14 @@ cd ~/projects/agent-relay-kit
 ### 第 4 步：合併使用者層設定
 
 `user-settings-fragment.json` 是要合併進 `~/.claude/settings.json`
-的設定，共三項：permissions 攔截（commit、安裝指令）、各組 hooks（Bash 指令守門、HANDOFF 自動快照／提醒、需求卡注入、開場機密掃描）、`claudeMdExcludes`（不讓 `rules/` 在每個 session 開場全部載入；原因見 `rules/KNOWN_ISSUES.md` §6。repo 資料夾不叫 `agent-relay-kit` 時，這個樣式要跟著改）。完整清單見片段 `_comment`。（通知不在片段內——走 Claude Code
+的設定，共三項：`permissions.allow`（讓模型讀 `~/.claude/agent-relay-rules`、`~/.claude/agent-relay-hooks` 底下的檔不跳權限詢問；原因見 `rules/KNOWN_ISSUES.md` §6。repo 資料夾不叫 `agent-relay-kit` 時，`//**/agent-relay-kit/` 那兩條要跟著改）、`permissions.ask`（攔 commit、安裝指令）、各組 hooks（Bash 指令守門、HANDOFF 自動快照／提醒、需求卡注入、開場機密掃描）。完整清單見片段 `_comment`。bootstrap 跑完會檢查 hooks 與 Read 規則有沒有合併，缺了會印 ⚠️。（通知不在片段內——走 Claude Code
 內建自動偵測，Ghostty／Kitty／iTerm2 原生桌面通知、免設定；詳 `rules/KNOWN_ISSUES.md` §2。）**這步很重要**——放使用者層才能在所有專案、所有 worktree 生效。最省事的做法：開一個 Claude
 Code session，貼這句——
 
 ```text
 請用 update-config skill，把 <agent-relay-kit 路徑>/user-settings-fragment.json 的
-permissions.ask、hooks、claudeMdExcludes 三項合併進 ~/.claude/settings.json（保留既有設定，不要整檔覆蓋）。
-注意：hook 指令的 "$HOME/.claude/workflow-hooks/..." 原樣保留、不要展開成絕對路徑。
+permissions.allow、permissions.ask、hooks 三項合併進 ~/.claude/settings.json（保留既有設定，不要整檔覆蓋）。
+注意：hook 指令的 "$HOME/.claude/agent-relay-hooks/..." 原樣保留、不要展開成絕對路徑。
 ```
 
 合併完**重啟 session** 才會載入（設定在 session 開場讀取，中途改不可靠——詳
@@ -174,7 +174,7 @@ permissions.ask、hooks、claudeMdExcludes 三項合併進 ~/.claude/settings.js
 
 1. 終端機執行 `ls -la ~/.claude/personal/`——版控模式下 `_global.md` 與 `my-app.md` 都顯示 `->` 指向個人層母本目錄就對了（範本模式是真檔）；`cat ~/.claude/CLAUDE.md` 要有 `@~/.claude/personal/_global.md` 這行（專案 CLAUDE.md 本身入版控、clone 就有，不用驗 symlink）。
 2. 在專案目錄開一個 Claude Code session，問它「制度路由在哪」——答得出
-   `.claude/rules/` 各檔＝CLAUDE.md＋個人層 import 載入成功。
+   `~/.claude/agent-relay-rules/` 各檔＝CLAUDE.md＋個人層 import 載入成功。再請它讀其中任一檔，不跳權限詢問＝Read 允許規則已合併。
 3. 隨便讓它回一句話，回合結束會跳桌面通知（Ghostty／Kitty／iTerm2 內建；沒出現先查 macOS
    系統通知權限有沒有給該終端機 App）＝通知管道正常。
 4. 請它試跑一個

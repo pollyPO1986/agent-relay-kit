@@ -17,7 +17,7 @@
 
 | 類別 | 判準 | 例 | 1.0.0 之後 | 0.x 期間 |
 | --- | --- | --- | --- | --- |
-| 要動手 | 不動手會壞 | skill 或 agent 改名、刪除（舊連結斷掉）；`user-settings-fragment.json` 的 hook 腳本改名或改鍵；`claudeMdExcludes` 的樣式變了；個人層的 `setup:` 鍵改名或格式變了；repo 改名 | 升第一碼 MAJOR | 升第二碼 |
+| 要動手 | 不動手會壞 | skill 或 agent 改名、刪除（舊連結斷掉）；`user-settings-fragment.json` 的 hook 腳本改名或改鍵；Read 允許規則的路徑變了；個人層的 `setup:` 鍵改名或格式變了；repo 改名 | 升第一碼 MAJOR | 升第二碼 |
 | 新增或改行為 | 不動手不會壞，pull 後行為就變了，或多了可選的新東西 | 新增或改寫規則、判準；hook 腳本改行為；新增 skill（要重跑 `bootstrap.sh` 才用得到，不跑也不會壞）；個人層範本加新段落（已複製出去的真檔不會自動更新，照舊能用） | 升第二碼 MINOR | 升第三碼 |
 | 只改措辭 | 規則意思不變 | 錯字、斷掉的引用、說法更清楚、指標更新 | 升第三碼 PATCH | 升第三碼 |
 | 不影響已安裝的使用者 | 改的東西不會佈署到使用者那邊 | CI、Issue 表單、PR 範本、README 截圖、`tools/` 檢查腳本 | 不單獨發版，跟下一版一起發 | 同左 |
@@ -33,7 +33,7 @@
 
 | 改動 | 類別 | 理由 |
 | --- | --- | --- |
-| repo 改名，`claudeMdExcludes` 樣式從舊名改成新名 | 要動手 | 不重合 settings，規則檔會在每個 session 開場整包載入，行為跟文件寫的不一樣 |
+| 制度檔佈署位置從專案 `.claude/rules` 搬到 `~/.claude/agent-relay-rules`，hooks 入口改名 | 要動手 | 不重跑 bootstrap，新路徑不存在，路由表指過去讀不到；不改 settings，讀規則檔每次跳權限詢問 |
 | 需求卡規則補上「只回『開始派工』時怎麼解讀」 | 新增或改行為 | hook 讀的是 symlink 後面的母本，pull 完下個 session 就生效，不用動手 |
 | 新增 Issue 表單、變更紀錄改成泛稱 | 不影響已安裝的使用者（＋措辭） | 表單在 GitHub 上，不佈署；變更紀錄只改字 |
 | `user-settings-fragment.json` 只改 `_comment` 說明 | 只改措辭 | 合併的是三個鍵，`_comment` 不進使用者的 settings |
@@ -100,3 +100,4 @@
 | 日期 | 變更 |
 | --- | --- |
 | 2026-12-04 | 初版：「不動手會不會壞」判準四類、0.x 期間的版號約定、手動發版步驟、升級須知固定四項。判斷例取自舊 repo PR 試分級。 |
+| 2026-12-04 | 判斷例「repo 改名、`claudeMdExcludes` 樣式」換成「制度檔佈署位置搬家、hooks 入口改名」（`claudeMdExcludes` 已不再使用）；「要動手」類例子同步。 |

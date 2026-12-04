@@ -29,11 +29,15 @@
 #   <母本目錄>/<名>/settings.local.json → <目標>/.claude/settings.local.json（含各 worktree 複本接回）
 #   <母本目錄>/<名>/其餘頂層 *.md → <目標>/.claude/project-rules/<檔名>（逐檔連結）
 #   【通用層／使用者層，所有專案共用】
-#   rules/                       → <目標>/.claude/rules
+#   rules/                       → ~/.claude/agent-relay-rules（整夾連結；不放進專案的 .claude/rules——那是專案自己的，
+#                                  而且 Claude Code 會在開場整夾載入。舊版建的 <目標>/.claude/rules → 本 repo rules/ 連結會被移除，
+#                                  專案自己的 .claude/rules 真資料夾或指向別處的連結一律不碰）
 #   skills/<名>/                 → ~/.claude/skills/<名>（逐夾連結；如 /ko、/setup、/audit-workflow）
 #   agents/<名>.md               → ~/.claude/agents/<名>.md（逐檔連結；如 code-reviewer）
-#   hooks/                       → ~/.claude/workflow-hooks（整夾連結；settings 的 hook command 一律寫
-#                                  "$HOME/.claude/workflow-hooks/<腳本>"，repo 放哪台機器、哪個位置都不用改設定）
+#   hooks/                       → ~/.claude/agent-relay-hooks（整夾連結；settings 的 hook command 一律寫
+#                                  "$HOME/.claude/agent-relay-hooks/<腳本>"，repo 放哪台機器、哪個位置都不用改設定。
+#                                  舊入口 ~/.claude/workflow-hooks 在 ~/.claude/settings.json 不再提到它之後才移除）
+#   結尾檢查 ~/.claude/settings.json（只警告、不改檔）：hooks 是否走新入口、Read 允許規則是否已合併。
 # 跑完後：到專案目錄開 Claude Code 打 /setup（首次填語言／筆記 profile／筆記位置）。
 set -euo pipefail
 
@@ -265,8 +269,18 @@ fi
 # 1-3) 使用者層 CLAUDE.md 掛全域層（只追加一行、不動其餘內容）
 ensure_line "${HOME}/.claude/CLAUDE.md" '@~/.claude/personal/_global.md'
 
-# 2) 通用層 rules（所有專案共用同一份）
-link "${TARGET}/.claude/rules" "${REPO_DIR}/rules"
+# 2) 通用層 rules：佈署到使用者層（所有專案共用同一份），不放進專案的 .claude/rules
+link "${HOME}/.claude/agent-relay-rules" "${REPO_DIR}/rules"
+
+# 2-0) 移除舊版佈署留下的 <目標>/.claude/rules 連結——只動「指向本 repo rules/ 的 symlink」；
+#      專案自己的 .claude/rules（真資料夾、或指向別處的連結）是專案的東西，不碰
+OLD_RULES="${TARGET}/.claude/rules"
+if [ -L "${OLD_RULES}" ] && [ "$(readlink "${OLD_RULES}")" = "${REPO_DIR}/rules" ]; then
+  rm "${OLD_RULES}"
+  echo "🧹 移除舊版連結：${OLD_RULES}（規則檔改由 ~/.claude/agent-relay-rules 提供）"
+elif [ -L "${OLD_RULES}" ] && ! [ -e "${OLD_RULES}" ]; then
+  echo "⚠️  ${OLD_RULES} 是死連結（指向 $(readlink "${OLD_RULES}")），可能是 repo 搬家或改名前的舊佈署；確認不是專案自己的東西後可 rm 掉"
+fi
 
 # 2-1) 使用者層 skills（~/.claude/skills/，跨專案、所有 worktree 都吃得到）
 if [ -d "${REPO_DIR}/skills" ]; then
@@ -287,10 +301,21 @@ if [ -d "${REPO_DIR}/agents" ]; then
   done
 fi
 
-# 2-3) 使用者層 hooks 入口（~/.claude/workflow-hooks → 本 repo hooks/）——settings 只寫這個固定入口，
+# 2-3) 使用者層 hooks 入口（~/.claude/agent-relay-hooks → 本 repo hooks/）——settings 只寫這個固定入口，
 #      不寫 repo 實際路徑（換一台 repo 路徑不同的機器，寫死本機絕對路徑的 hook 會全數失效）
+USER_SETTINGS="${HOME}/.claude/settings.json"
 if [ -d "${REPO_DIR}/hooks" ]; then
-  link "${HOME}/.claude/workflow-hooks" "${REPO_DIR}/hooks"
+  link "${HOME}/.claude/agent-relay-hooks" "${REPO_DIR}/hooks"
+  # 舊入口 workflow-hooks：settings 還在用就保留（先拆會讓所有 hook 失效），不再用了才移除
+  OLD_HOOKS="${HOME}/.claude/workflow-hooks"
+  if [ -L "${OLD_HOOKS}" ] && [ "$(readlink "${OLD_HOOKS}")" = "${REPO_DIR}/hooks" ]; then
+    if [ -f "${USER_SETTINGS}" ] && grep -q 'workflow-hooks/' "${USER_SETTINGS}"; then
+      echo "ℹ️  舊入口 ${OLD_HOOKS} 先保留：${USER_SETTINGS} 還在用它。照下方第 1 步把 hook 指令改成 agent-relay-hooks 後重跑本腳本，就會移除"
+    else
+      rm "${OLD_HOOKS}"
+      echo "🧹 移除舊入口：${OLD_HOOKS}（settings 已不再使用）"
+    fi
+  fi
 fi
 
 # 3) project-rules：專案層頂層所有 *.md（CLAUDE.md／PERSONAL.md 除外）逐檔連結；範本模式無此層
@@ -325,10 +350,27 @@ if git -C "${TARGET}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   fi
 fi
 
+# 6) 使用者層 settings 檢查（只警告、不代改）——沒合併片段時 hooks 不會跑、讀規則檔每次都跳權限詢問
+REPO_NAME="$(basename "${REPO_DIR}")"
+if [ ! -f "${USER_SETTINGS}" ]; then
+  echo "⚠️  ${USER_SETTINGS} 不存在：hooks 與 Read 允許規則都還沒生效，照下方第 1 步建立"
+else
+  grep -q 'agent-relay-hooks/' "${USER_SETTINGS}" \
+    || echo "⚠️  ${USER_SETTINGS} 的 hooks 沒有走 \$HOME/.claude/agent-relay-hooks/ 入口：照下方第 1 步合併 hooks"
+  grep -q 'Read(~/.claude/agent-relay-rules/\*\*)' "${USER_SETTINGS}" \
+    || echo "⚠️  ${USER_SETTINGS} 缺少 Read 允許規則：模型每次讀規則檔都會跳權限詢問，照下方第 1 步合併 permissions.allow"
+  if [ "${REPO_NAME}" != "agent-relay-kit" ]; then
+    echo "⚠️  本 repo 資料夾叫「${REPO_NAME}」不是 agent-relay-kit：片段裡的 Read(//**/agent-relay-kit/…) 兩條要改成 Read(//**/${REPO_NAME}/…)"
+  fi
+  if grep -q 'agent-relay-kit/rules/\*\*' "${USER_SETTINGS}" && grep -q 'claudeMdExcludes' "${USER_SETTINGS}"; then
+    echo "ℹ️  ${USER_SETTINGS} 的 claudeMdExcludes 裡 agent-relay-kit/rules 那條已用不到（rules 不再放進專案），可以刪掉"
+  fi
+fi
+
 echo ""
 echo "完成。接下來（見 docs/SETUP.md）："
 echo "  0. 到專案目錄開 Claude Code 打 /setup（首次：填語言／筆記 profile／筆記位置；已設定過只回報現況）"
-echo "  1. 使用者層設定：把 ${REPO_DIR}/user-settings-fragment.json 的三項（permissions.ask、hooks、claudeMdExcludes）合併進 ~/.claude/settings.json（內容見片段 _comment：permissions 攔截＋Bash 指令守門／HANDOFF／需求卡／密鑰掃描 hooks＋排除 rules 開場自動載入；hook 路徑已是 \$HOME/.claude/workflow-hooks/…，不用改）"
+echo "  1. 使用者層設定：把 ${REPO_DIR}/user-settings-fragment.json 的三項（permissions.ask、permissions.allow、hooks）合併進 ~/.claude/settings.json（內容見片段 _comment：permissions 攔截＋讀規則檔免詢問＋Bash 指令守門／HANDOFF／需求卡／密鑰掃描 hooks；hook 路徑已是 \$HOME/.claude/agent-relay-hooks/…，不用改）"
 if [ "${ADOPT}" -eq 1 ]; then
   echo "  ⬆️ 收編的檔在 ${PROJ}/：到個人層母本 repo commit＋push；其他電腦 pull 後跑 ./bootstrap.sh ${PROJECT}（專案路徑不同就先加 deploy-target.<主機短名>）"
 fi

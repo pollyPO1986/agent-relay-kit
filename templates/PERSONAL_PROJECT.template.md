@@ -18,7 +18,7 @@ setup:notes_vcs=no
 ## 0. 🗺️ 制度路由
 
 - 路由表見 `~/.claude/personal/_global.md` §0（已在 context）。
-- **主 repo 絕對路徑**：`<填入，例如 <home>/Works/<project>>`——worktree 的 `.claude/` 沒有 `rules/` symlink，在 worktree session 讀制度檔請用 `<主 repo>/.claude/rules/<檔>`。
+- **主 repo 絕對路徑**：`<填入，例如 <home>/Works/<project>>`——worktree 的 `.claude/` 沒有 `project-rules/` symlink，在 worktree session 讀專案層規則請用 `<主 repo>/.claude/project-rules/<檔>`（通用制度檔在 `~/.claude/agent-relay-rules/`，不受 worktree 影響）。
 
 ## 1. ⚖️ 規則覆寫
 
@@ -46,9 +46,9 @@ setup:notes_vcs=no
 | --- | --- |
 | `~/.claude/personal/_global.md` | 全域層（真檔或 agent-relay-kit symlink） |
 | `~/.claude/personal/<project>.md` | 本檔 |
-| `<主 repo>/.claude/rules` | `agent-relay-kit/rules/` |
+| `~/.claude/agent-relay-rules` | `agent-relay-kit/rules/` |
 | `~/.claude/skills/<名>` | `agent-relay-kit/skills/<名>/` |
-| `~/.claude/workflow-hooks` | `agent-relay-kit/hooks/` |
+| `~/.claude/agent-relay-hooks` | `agent-relay-kit/hooks/` |
 | `~/.claude/agents/<名>.md` | `agent-relay-kit/agents/<名>.md` |
 
 重新佈署：在 agent-relay-kit 根目錄跑 `./bootstrap.sh <project> [主 repo 路徑]`（冪等）。

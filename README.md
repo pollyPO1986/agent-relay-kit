@@ -70,7 +70,7 @@ cd agent-relay-kit
 
 接著在專案根目錄的 `CLAUDE.md` 最後一行加上 `@~/.claude/personal/my-app.md`（`my-app` 同上；沒有 `CLAUDE.md` 就新建一個）。這行讓 Claude Code 載入你的專案個人設定，同事的電腦沒有這個檔會直接略過；少了這行，`/setup` 會停下來請你補。
 
-接著把 `user-settings-fragment.json` 的 `permissions.ask`、`hooks`、`claudeMdExcludes` 三項合併進 `~/.claude/settings.json`（保留既有設定，不要整檔覆蓋），合併後重開 Claude Code session 才會生效。`~/.claude/settings.json` 還不存在時（全新帳號），可以直接用 `jq 'del(._comment)' user-settings-fragment.json > ~/.claude/settings.json` 建立；已經存在就照安裝說明第 4 步請 Claude Code 代為合併。新電腦從零建置、建置後驗證、個人設定的版控模式，完整步驟見 [安裝與佈署說明（docs/SETUP.md）](docs/SETUP.md)。
+接著把 `user-settings-fragment.json` 的 `permissions.allow`、`permissions.ask`、`hooks` 三項合併進 `~/.claude/settings.json`（保留既有設定，不要整檔覆蓋），合併後重開 Claude Code session 才會生效。`~/.claude/settings.json` 還不存在時（全新帳號），可以直接用 `jq 'del(._comment)' user-settings-fragment.json > ~/.claude/settings.json` 建立；已經存在就照安裝說明第 4 步請 Claude Code 代為合併。新電腦從零建置、建置後驗證、個人設定的版控模式，完整步驟見 [安裝與佈署說明（docs/SETUP.md）](docs/SETUP.md)。
 
 ## 使用方式
 

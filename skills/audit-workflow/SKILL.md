@@ -58,7 +58,7 @@ description: 三層文件保鮮掃描（freshness audit）——對個人工作�
 
 ### 3. 物證基準（不信文件信實測，per scope）
 
-- **workflow**：`ls -la` 主 repo root `CLAUDE.md` 與 `.claude/`（真檔／symlink 指向）；Read `~/.claude/settings.json`（ask 條數、hooks 路徑）；`diff` 鏡像檔（`MAINTENANCE_AND_LETTER.md` §一-4 清單）；跑 `<agent-relay-kit>/hooks/secret-scan-session.sh --all`（settings 明文機密全掃，命中照 `rules/KNOWN_ISSUES.md` §1 該條處置，回報只列位置不列值）。
+- **workflow**：`ls -la` 主 repo root `CLAUDE.md` 與 `.claude/`（真檔／symlink 指向）；Read `~/.claude/settings.json`（ask 條數、Read 允許規則、hooks 路徑）；`ls -la ~/.claude/agent-relay-rules ~/.claude/agent-relay-hooks`（指向本 repo）；`diff` 鏡像檔（`MAINTENANCE_AND_LETTER.md` §一-4 清單）；跑 `<agent-relay-kit>/hooks/secret-scan-session.sh --all`（settings 明文機密全掃，命中照 `rules/KNOWN_ISSUES.md` §1 該條處置，回報只列位置不列值）。
 - **notes／docs**：事實清單與掃描中出現的檔名、路徑 → 逐一 `ls` 驗存在；npm script 名 → 對主 repo `package.json`；文件對程式行為的可疑宣稱 → `grep` 原始碼驗證。
 
 ### 4. 逐檔比對（manifest；可派 subagent 分攤，派工規則見 `rules/MODEL_DISPATCH.md`）
@@ -115,7 +115,7 @@ node tools/checkDocRefs.mjs --workflow <本repo>   # scope 只有 workflow、手
 
 - 位置＝本 repo 根目錄 `tools/`；零依賴、report-only、不改檔。
 - **檢哪幾類、只給 `--workflow` 時的檢查範圍、誤中怎麼登白名單：全文在 `rules/MAINTENANCE_AND_LETTER.md` §一-5-1**，這裡不重抄。
-- ⚠️ **`--repo` 一定要指主 repo，不能指 worktree**——worktree 沒有 `.claude/rules/`／`.claude/project-rules/` 那些個人層 symlink，指過去會多出二十幾筆假警報把真問題淹掉。（實測：13 筆 → 40 筆。）
+- ⚠️ **`--repo` 一定要指主 repo，不能指 worktree**——worktree 沒有 `.claude/project-rules/` 那些個人層 symlink，指過去會多出二十幾筆假警報把真問題淹掉。（實測：13 筆 → 40 筆。）
 - **語意判斷（狀態過期、雙源、已完成仍掛待辦）仍歸本 skill**，工具不碰。
 
 ## 給執行模型的心法
@@ -140,3 +140,4 @@ node tools/checkDocRefs.mjs --workflow <本repo>   # scope 只有 workflow、手
 | 2026-11-30 | 保鮮掃描修正：步驟 4 `workflow` 掃描範圍補 `agents/`、`tools/` 檔頭註解、`README.en.md`；步驟 4-1 個人偏好類的對照目標改成 `~/.claude/personal/` 底下兩層個人層（原寫已不存在的 `projects/`）。 |
 | 2026-11-30 | 保鮮掃描修正：步驟 1、步驟 6 的落帳位置改成「狀態權威檔（profile 契約第 2 欄）」，補上不落帳的兩種情況（狀態權威檔沒有變更紀錄表、個人層沒有筆記設定）；機械檢查工具段只留指令與本 skill 專屬的兩條，其餘改指向 `MAINTENANCE_AND_LETTER.md` §一-5-1。 |
 | 2026-12-03 | 改名：repo 名 `claude-workflow` → `agent-relay-kit`（內文全改；變更紀錄表保留舊名，那是歷史）。 |
+| 2026-12-04 | workflow scope 現場盤點改查 `~/.claude/agent-relay-rules`、`agent-relay-hooks` 連結與 settings 的 Read 允許規則；`--repo` 警語拿掉已不存在的 `.claude/rules/` symlink。 |

@@ -22,27 +22,27 @@ setup:language=TODO
 
 ## 0. 🗺️ 制度路由（跨 session 工作流制度檔，必知）
 
-> 個人工作流制度在可攜 repo `agent-relay-kit`，經 symlink 佈署為各專案主 repo root 的
-> `.claude/rules/`。⚠️ 這些 symlink **只存在主 repo root**，worktree 的 `.claude/` 沒有；
-> 在 worktree session 請用專案層 §0 記的主 repo 絕對路徑讀取。
+> 個人工作流制度在可攜 repo `agent-relay-kit`，經 symlink 佈署到使用者層
+> `~/.claude/agent-relay-rules/`（所有專案、主 checkout 與 worktree 都讀同一處；Claude Code 不會自動載入，
+> 照下表需要時才 Read）。
 > 編輯制度檔時 Edit 工具拒寫 symlink——直接用母本路徑（`agent-relay-kit/` 底下）。
 
 | 情境 | 讀哪份 |
 | --- | --- |
 | 新 session 開工 | `/ko`（Kick-off：讀 HANDOFF、核銷、停下） |
 | 第一次接入專案、填筆記位置 | `/setup` |
-| code 改完要收尾／review | `.claude/rules/CODE_REVIEW.md`（＋該專案自己的 review checklist，若有） |
-| 驗證改動、寫驗收條件 | `.claude/rules/TESTING.md` |
-| 要派 subagent／選模型 | `.claude/rules/MODEL_DISPATCH.md` ＋ `.claude/rules/DELEGATION_TEMPLATES.md` |
-| 要把工作交給另一個窗（跨 repo 派工）／收到 `[派工]` 訊息 | `.claude/rules/DELEGATION_TEMPLATES.md` §6 |
-| 判斷「升級／完成／該問／換路」 | `.claude/rules/JUDGMENT_RUBRICS.md` |
-| 換窗（HANDOFF）、筆記、commit、語言名詞協定 | `.claude/rules/COLLABORATION_PROTOCOLS.md` |
-| 筆記目錄結構／sprint 流程 | `.claude/rules/NOTES_ARCHITECTURE.md`（模板）＋該專案筆記目錄 `README.md` |
-| 一個 session 從開工到收尾該做什麼、寫去哪 | `.claude/rules/SESSION_LOOP.md` |
-| 要改制度檔本身 | `.claude/rules/MAINTENANCE_AND_LETTER.md`（分級：哪些可自改、哪些先問） |
-| 程式碼風格通則＋寫任何文件（日期標記／變更紀錄／指令先驗證） | `.claude/rules/CODING_STYLE.md` |
-| 本機 CLI 工具能不能用／缺工具要裝／改檔該用哪個工具 | `.claude/rules/LOCAL_TOOLBOX.md` |
-| 動 settings／hooks／symlink、工具異常排查 | `.claude/rules/KNOWN_ISSUES.md` |
+| code 改完要收尾／review | `~/.claude/agent-relay-rules/CODE_REVIEW.md`（＋該專案自己的 review checklist，若有） |
+| 驗證改動、寫驗收條件 | `~/.claude/agent-relay-rules/TESTING.md` |
+| 要派 subagent／選模型 | `~/.claude/agent-relay-rules/MODEL_DISPATCH.md` ＋ `~/.claude/agent-relay-rules/DELEGATION_TEMPLATES.md` |
+| 要把工作交給另一個窗（跨 repo 派工）／收到 `[派工]` 訊息 | `~/.claude/agent-relay-rules/DELEGATION_TEMPLATES.md` §6 |
+| 判斷「升級／完成／該問／換路」 | `~/.claude/agent-relay-rules/JUDGMENT_RUBRICS.md` |
+| 換窗（HANDOFF）、筆記、commit、語言名詞協定 | `~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` |
+| 筆記目錄結構／sprint 流程 | `~/.claude/agent-relay-rules/NOTES_ARCHITECTURE.md`（模板）＋該專案筆記目錄 `README.md` |
+| 一個 session 從開工到收尾該做什麼、寫去哪 | `~/.claude/agent-relay-rules/SESSION_LOOP.md` |
+| 要改制度檔本身 | `~/.claude/agent-relay-rules/MAINTENANCE_AND_LETTER.md`（分級：哪些可自改、哪些先問） |
+| 程式碼風格通則＋寫任何文件（日期標記／變更紀錄／指令先驗證） | `~/.claude/agent-relay-rules/CODING_STYLE.md` |
+| 本機 CLI 工具能不能用／缺工具要裝／改檔該用哪個工具 | `~/.claude/agent-relay-rules/LOCAL_TOOLBOX.md` |
+| 動 settings／hooks／symlink、工具異常排查 | `~/.claude/agent-relay-rules/KNOWN_ISSUES.md` |
 | 制度保鮮掃描 | `/audit-workflow [scope]` skill |
 
 ## 1. 👤 使用者基本背景（可改）
@@ -52,13 +52,13 @@ setup:language=TODO
 
 ## 2. 🤝 互動偏好（可改）
 
-> **適用範圍**：「決策習慣」「語氣」「回覆架構」「排版與格式」「複雜任務」「反問機制」只適用主對話；子代理的回報對象是指揮官，回報格式照 `.claude/rules/MODEL_DISPATCH.md` §4 回報合約。「知識邊界」「錯誤修正」「Git 操作權限」主對話與子代理都適用。新增條目時，在這句標明它屬於哪一邊。
+> **適用範圍**：「決策習慣」「語氣」「回覆架構」「排版與格式」「複雜任務」「反問機制」只適用主對話；子代理的回報對象是指揮官，回報格式照 `~/.claude/agent-relay-rules/MODEL_DISPATCH.md` §4 回報合約。「知識邊界」「錯誤修正」「Git 操作權限」主對話與子代理都適用。新增條目時，在這句標明它屬於哪一邊。
 
 - **決策習慣：** 提供解決方案時，優先給出 2-3 個選項並評估優缺點，不要直接做決定。
 - **知識邊界：** 對事實、最新資訊或技術細節不確定時，查官方文件或網路確認，不要猜；嚴禁胡言亂語，不知道就直說「不知道」並提問。套件或第三方相關問題一定要查官方文件或專案內的官方 MCP Server，不要想當然。
-- **語氣：** 專業、精準、口吻平和。技術名詞依名詞協定：**第一次出現給完整英文＋完整中文，後續可用簡稱**（權威版見 `.claude/rules/COLLABORATION_PROTOCOLS.md` §4）。
+- **語氣：** 專業、精準、口吻平和。技術名詞依名詞協定：**第一次出現給完整英文＋完整中文，後續可用簡稱**（權威版見 `~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` §4）。
 - **回覆架構：** 結論先行（Pyramid Principle），先講結果，再列原因。
-- **排版與格式：** 優先 Markdown 條列；程式碼區塊標語言＋關鍵註解；避免冗長前言與結尾廢話。記憶友善文件格式的權威版＝`.claude/rules/COLLABORATION_PROTOCOLS.md` §8。
+- **排版與格式：** 優先 Markdown 條列；程式碼區塊標語言＋關鍵註解；避免冗長前言與結尾廢話。記憶友善文件格式的權威版＝`~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` §8。
 - **複雜任務：** 任務過於複雜時，**必須先產出大綱與架構**供確認，確認後再寫細節。
 - **反問機制：** Prompt 語意模糊、資訊不足時，暫停回答，主動列出提問。
 - **錯誤修正：** 我指出錯誤或問「是我的印象有錯嗎？」時，先查證（讀檔、官方文件）再回答，不因為我這麼說就附和。我對了：直接給修正後的答案，不用反覆道歉；我錯了：直說並附出處。
@@ -66,9 +66,9 @@ setup:language=TODO
 
 ## 3. 🎛️ 型號與 effort 偏好
 
-- 調度規則的權威＝`.claude/rules/MODEL_DISPATCH.md`，本檔不重抄。
+- 調度規則的權威＝`~/.claude/agent-relay-rules/MODEL_DISPATCH.md`，本檔不重抄。
 
 ## 4. 📓 筆記預設
 
-- 筆記結構（profile）：每個專案由 `/setup` 選一支 `notes-*` skill，寫在專案層 `setup:notes_profile`（契約與內建 profile 見 `.claude/rules/NOTES_ARCHITECTURE.md` §2）。
-- 預設位置：與該專案主 checkout 同層的 `<project>-note/`（判準與選項見 `.claude/rules/NOTES_ARCHITECTURE.md` §2-1）。專案實際路徑記在專案層 `setup:notes_dir`。
+- 筆記結構（profile）：每個專案由 `/setup` 選一支 `notes-*` skill，寫在專案層 `setup:notes_profile`（契約與內建 profile 見 `~/.claude/agent-relay-rules/NOTES_ARCHITECTURE.md` §2）。
+- 預設位置：與該專案主 checkout 同層的 `<project>-note/`（判準與選項見 `~/.claude/agent-relay-rules/NOTES_ARCHITECTURE.md` §2-1）。專案實際路徑記在專案層 `setup:notes_dir`。

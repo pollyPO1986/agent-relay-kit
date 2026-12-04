@@ -65,6 +65,7 @@ const targets = [
        join(workflowRoot, 'docs', 'SETUP.md'),
        join(workflowRoot, 'docs', 'CONCEPTS.md'),
        ...mdFilesUnder(join(workflowRoot, 'rules')),
+       ...mdFilesUnder(join(workflowRoot, 'templates')),
        ...mdFilesUnder(join(workflowRoot, 'projects'))]
     : []),
 ].filter((p) => existsSync(p))
@@ -111,9 +112,10 @@ function readAllowFile(path) {
 }
 // 刻意不入版控的目錄：issue 依 docs/agents/issue-tracker.md 放 .scratch/，檔案不存在屬正常
 // 專案模式：`rules/` 是指向制度 repo 的指標，不在專案 repo 裡，略過。只掃制度 repo 時 `rules/` 就在本 repo，要檢。
+// `.claude/rules` 現在只會是專案自己的規則資料夾（制度檔改佈署到 ~/.claude/agent-relay-rules），專案模式要檢。
 const SKIP_PREFIXES = workflowOnly
-  ? /^(\.scratch\/|\.claude\/rules|projects\/)/
-  : /^(\.scratch\/|rules\/?|\.claude\/rules|projects\/)/
+  ? /^(\.scratch\/|\.claude\/|projects\/)/
+  : /^(\.scratch\/|rules\/?|projects\/)/
 const CONVENTION_DIRS = /^(server\/routes|shared\/types|app\/middleware)\/?$/ // Nuxt 慣例目錄，專案尚未建立屬正常
 // 以檔名前綴命中：`docs/adr/0004` 這種只寫編號的引用，對應實體是 0004-<slug>.md
 function prefixHit(root, clean) {
@@ -131,6 +133,14 @@ function checkPaths(file, text) {
     if (NEGATIVE_CONTEXT.test(line)) continue
     for (const m of line.matchAll(/`([^`\s]+)`/g)) {
       const token = m[1]
+      // bootstrap 佈署在使用者層的入口（~/.claude/agent-relay-rules/、agent-relay-hooks/）→ 對回制度 repo 的 rules/、hooks/ 檢查
+      const deployed = /^~\/\.claude\/agent-relay-(rules|hooks)\/(.+)$/.exec(token)
+      if (deployed) {
+        if (!workflowRoot || looksDynamic(deployed[2])) continue
+        const rel = `${deployed[1]}/${deployed[2].replace(/[),.:;]+$/, '')}`
+        if (!existsSync(join(workflowRoot, rel))) report(file, lineNo, '路徑不存在', token)
+        continue
+      }
       if (!(workflowOnly ? WORKFLOW_ONLY_PREFIXES : PATH_PREFIXES).test(token) || looksDynamic(token)) continue
       if (ALLOW.has(token) || CONVENTION_DIRS.test(token) || SKIP_PREFIXES.test(token)) continue
       const clean = token

@@ -45,7 +45,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 
 ## 5. 開關與新機
 
-- **掛載**：`user-settings-fragment.json` 的 `hooks.PostCompact` 與 `hooks.SessionStart` 兩段（command＝`"$HOME/.claude/workflow-hooks/<腳本>"`；`~/.claude/workflow-hooks` 是 `bootstrap.sh` 佈署的 symlink、指向本目錄，所以 repo 放在哪台機器、哪個路徑都不用改 command。早期硬編本機絕對路徑，換一台機器就全數失效）。合併進 `~/.claude/settings.json` 後**開新 session 才生效**（`rules/KNOWN_ISSUES.md` §1）。
+- **掛載**：`user-settings-fragment.json` 的 `hooks.PostCompact` 與 `hooks.SessionStart` 兩段（command＝`"$HOME/.claude/agent-relay-hooks/<腳本>"`；`~/.claude/agent-relay-hooks` 是 `bootstrap.sh` 佈署的 symlink、指向本目錄，所以 repo 放在哪台機器、哪個路徑都不用改 command。早期硬編本機絕對路徑，換一台機器就全數失效）。合併進 `~/.claude/settings.json` 後**開新 session 才生效**（`rules/KNOWN_ISSUES.md` §1）。
 - **不想要**：刪掉 `hooks.PostCompact` 整段，以及 `hooks.SessionStart` 裡 `matcher: "compact"` 那一組（`handoff-remind.sh`）即可；`SessionStart` 的 `startup|resume|clear` 那組是需求卡（§6）與密鑰掃描（§7），不要一起刪。HANDOFF 的自動快照段留空，其餘制度照常。
 - **驗收**：在該專案開一個拋棄式新 session，聊兩句後打 `/compact`，看 ①HANDOFF 底部出現 `> 自動快照：…trigger=manual` 加摘要 ②壓縮後模型第一句去讀 HANDOFF 並回報核銷。
 - **離線測試配方**（不開 Claude）：複製 HANDOFF 到 scratchpad，`HANDOFF_OVERRIDE=<複本> hooks/handoff-autosnapshot.sh`，stdin 餵一行 JSON（`printf '%s' '{"session_id":"x","cwd":"<主 repo>","hook_event_name":"PostCompact","trigger":"manual","compact_summary":"測試"}'`，⚠️ 用 `%s` 不要讓 printf 轉義）。
@@ -131,3 +131,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-11-30 | 保鮮掃描修正：標題與檔頭簡介補上 §7、§8；§5「不想要」那句的密鑰掃描節號改成 §7。 |
 | 2026-11-30 | 保鮮掃描修正：§7 離線測試的實測紀錄拿掉「11 檔」檔案數（會隨環境變），改寫「全數零命中」。 |
 | 2026-12-02 | `task-card.md` 補回「開始派工」時怎麼解讀「要你決定」：寫「無」直接照卡片做、有題目沒作答照建議、針對某題作答就照答案，例外：不可逆的題（刪除、覆寫、🔴 級異動）只回「開始派工」不算數，要單獨再問。緣起：公開化清單留的坑，使用者當次拍板。 |
+| 2026-12-04 | hooks 入口改名：`~/.claude/workflow-hooks` → `~/.claude/agent-relay-hooks`（避開 Claude Code 自己的 workflow 功能撞名、一看就知道屬於本工具包）；舊入口由 bootstrap 在 settings 不再使用後移除。 |

@@ -61,7 +61,7 @@ Read `~/.claude/personal/<專案名>.md`：
 
 1. 專案個人層（Edit）：`setup:notes_profile`、`setup:notes_dir`（絕對路徑）、`setup:notes_vcs` 三行；§5「外部筆記」條目寫人讀版（路徑＋是否進版控＋profile）；§0「主 repo 絕對路徑」填主 checkout。symlink 被拒寫→印母本路徑請使用者改。
 2. 筆記目錄：`mkdir -p <notes_dir>`。若路徑落在**另一個 git repo 的工作樹內**（`git -C <notes_dir> rev-parse --show-toplevel` 有結果且不是筆記目錄本身）→先告知再建；選②且不進版控→把目錄名寫進專案 `.git/info/exclude`（**不要改 `.gitignore`**）。選「進版控」→在筆記目錄 `git init`。
-3. `HANDOFF.md`：**已存在不覆蓋**（印「已存在，略過」）。不存在→照範本 `templates/HANDOFF.template.md` 建骨架（路徑：`"$(cd -P ~/.claude/workflow-hooks/.. && pwd)/templates/HANDOFF.template.md"`；硬規則見 `rules/COLLABORATION_PROTOCOLS.md` §3）：戳記 `session=<git branch --show-current> at=<現在 ISO 時間> profile=<所選 profile>`；人工段四小節先放「（待填）」；「待辦」段留不留照所選 profile 契約第 5 欄；自動快照段留空。
+3. `HANDOFF.md`：**已存在不覆蓋**（印「已存在，略過」）。不存在→照範本 `templates/HANDOFF.template.md` 建骨架（路徑：`"$(cd -P ~/.claude/agent-relay-hooks/.. && pwd)/templates/HANDOFF.template.md"`；硬規則見 `rules/COLLABORATION_PROTOCOLS.md` §3）：戳記 `session=<git branch --show-current> at=<現在 ISO 時間> profile=<所選 profile>`；人工段四小節先放「（待填）」；「待辦」段留不留照所選 profile 契約第 5 欄；自動快照段留空。
 4. Read 所選 profile 的 `SKILL.md`，照它的「骨架範本」節建其餘檔（**已存在的檔不覆蓋**）；該節要使用者拍板的（例如 Phase 劃分），照它的步驟問。profile 骨架只有 HANDOFF（如 notes-lite）＝到此為止。
 
 ## 第 4 步：回報（每次 /setup 結尾固定）
