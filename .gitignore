@@ -10,3 +10,6 @@ node_modules
 
 # 個人設定
 .claude
+
+# 個人層母本目錄的預設位置（bootstrap 沒設 PERSONAL_SETTINGS_DIR 時用 <本 repo>/projects）——個人資料，不入版控
+projects/

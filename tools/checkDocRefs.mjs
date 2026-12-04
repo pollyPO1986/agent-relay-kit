@@ -6,9 +6,10 @@
 //   3. 版本一致性：主 repo CLAUDE.md 的「`pkg` vX.Y.x」條文 → node_modules 實裝
 // 個人工具、不入專案版控；語意判斷（狀態過期／雙源）仍歸 /audit-workflow。
 // 兩種跑法：
-//   專案模式：--repo <主repo> [--notes <筆記目錄>] [--workflow <agent-relay-kit>] [--allow <白名單清單檔>]（三類都檢）
+//   專案模式：--repo <主repo> [--notes <筆記目錄>] [--workflow <agent-relay-kit>] [--allow <白名單清單檔>]（三類都檢；專案沒有 package.json＝非 Node 專案，第 2、3 類略過並印一行說明）
 //   只掃制度 repo：--workflow <agent-relay-kit> [--allow <白名單清單檔>]（不給 --repo；CI 用）
 //     沒有專案可對照，所以只檢第 1 類，而且只檢「住在制度 repo 裡」的路徑（見 WORKFLOW_ONLY_PREFIXES）。
+//   制度 repo 自己的檔在任一模式都用第二種判準（它寫的 `.claude/…`、`archive/` 是使用者專案的通稱，不是眼前專案的路徑）。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -42,8 +43,9 @@ const workflowOnly = !repoRoot // 只掃制度 repo 自己
 const roots = [repoRoot, args.notes && resolve(args.notes), workflowRoot].filter(Boolean)
 
 // ---- 掃描對象收集 ----------------------------------------------------------
-// repo：CLAUDE.md＋docs/**；notes：根目錄 *.md＋decisions/（archive 排除）；
-// workflow：rules/＋projects/（若存在；個人層母本預設已不在本 repo）＋README（兩語系）＋docs/SETUP.md、docs/CONCEPTS.md（從 README 搬出的現行說明；docs/ 其餘屬留底、archive 排除）。
+// repo：CLAUDE.md＋docs/**；notes：根目錄 *.md＋topics/（notes-topics profile 的議題目錄；archive 排除）；
+// workflow：CLAUDE.md、README（兩語系）、docs/*.md、rules/、templates/、skills/**、agents/、hooks/README.md、
+//   projects/（若存在；個人層母本預設已不在本 repo）。
 function mdFilesUnder(dir, recursive = true) {
   if (!existsSync(dir)) return []
   const out = []
@@ -58,14 +60,17 @@ function mdFilesUnder(dir, recursive = true) {
 }
 const targets = [
   ...(repoRoot ? [join(repoRoot, 'CLAUDE.md'), ...mdFilesUnder(join(repoRoot, 'docs'))] : []),
-  ...(args.notes ? [...mdFilesUnder(resolve(args.notes), false), ...mdFilesUnder(join(resolve(args.notes), 'decisions'))] : []),
+  ...(args.notes ? [...mdFilesUnder(resolve(args.notes), false), ...mdFilesUnder(join(resolve(args.notes), 'topics'))] : []),
   ...(workflowRoot
-    ? [join(workflowRoot, 'README.md'),
+    ? [join(workflowRoot, 'CLAUDE.md'),
+       join(workflowRoot, 'README.md'),
        join(workflowRoot, 'README.en.md'),
-       join(workflowRoot, 'docs', 'SETUP.md'),
-       join(workflowRoot, 'docs', 'CONCEPTS.md'),
+       ...mdFilesUnder(join(workflowRoot, 'docs'), false),
        ...mdFilesUnder(join(workflowRoot, 'rules')),
        ...mdFilesUnder(join(workflowRoot, 'templates')),
+       ...mdFilesUnder(join(workflowRoot, 'skills')),
+       ...mdFilesUnder(join(workflowRoot, 'agents')),
+       join(workflowRoot, 'hooks', 'README.md'),
        ...mdFilesUnder(join(workflowRoot, 'projects'))]
     : []),
 ].filter((p) => existsSync(p))
@@ -89,7 +94,7 @@ const report = (file, lineNo, rule, hit) => findings.push(`${file}:${lineNo}｜$
 
 // ---- 檢查 1：路徑存在性 ----------------------------------------------------
 // 只認「已知專案頂層目錄開頭」的 inline code token，避開套件名（@scope/pkg）與 URL。
-const PATH_PREFIXES = /^(docs|server|app|shared|scripts|tests|public|rules|projects|skills|tools|decisions|archive|front-end|full-stack|\.claude|\.scratch)\//
+const PATH_PREFIXES = /^(docs|server|app|shared|scripts|tests|public|rules|projects|skills|tools|decisions|topics|history|archive|front-end|full-stack|\.claude|\.scratch)\//
 // 只掃制度 repo 時：只檢住在制度 repo 裡的頂層目錄；其餘前綴（app/、.claude/、scripts/…）指向使用者的專案，沒有專案可對照，不檢。
 // hooks/、templates/、agents/ 只在這個模式檢；專案模式的 PATH_PREFIXES 不含它們（專案文件裡同名開頭的路徑不一定指制度 repo）。
 const WORKFLOW_ONLY_PREFIXES = /^(docs|rules|skills|tools|hooks|templates|agents)\//
@@ -113,9 +118,11 @@ function readAllowFile(path) {
 // 刻意不入版控的目錄：issue 依 docs/agents/issue-tracker.md 放 .scratch/，檔案不存在屬正常
 // 專案模式：`rules/` 是指向制度 repo 的指標，不在專案 repo 裡，略過。只掃制度 repo 時 `rules/` 就在本 repo，要檢。
 // `.claude/rules` 現在只會是專案自己的規則資料夾（制度檔改佈署到 ~/.claude/agent-relay-rules），專案模式要檢。
-const SKIP_PREFIXES = workflowOnly
-  ? /^(\.scratch\/|\.claude\/|projects\/)/
-  : /^(\.scratch\/|rules\/?|projects\/)/
+// 制度 repo 自己的檔（不論哪個模式）一律用「只掃制度 repo」的判準：它寫的 `.claude/…`、`archive/` 指的是使用者專案的通稱，
+// 不是眼前這個專案的實際路徑，拿專案去對會全是誤報。
+const SKIP_WORKFLOW = /^(\.scratch\/|\.claude\/|projects\/)/
+const SKIP_PROJECT = /^(\.scratch\/|rules\/?|projects\/)/
+const inWorkflowRepo = (file) => Boolean(workflowRoot) && (workflowOnly || file.startsWith(workflowRoot + '/'))
 const CONVENTION_DIRS = /^(server\/routes|shared\/types|app\/middleware)\/?$/ // Nuxt 慣例目錄，專案尚未建立屬正常
 // 以檔名前綴命中：`docs/adr/0004` 這種只寫編號的引用，對應實體是 0004-<slug>.md
 function prefixHit(root, clean) {
@@ -129,6 +136,9 @@ function prefixHit(root, clean) {
   }
 }
 function checkPaths(file, text) {
+  const wf = workflowOnly || inWorkflowRepo(file)
+  const PREFIXES = wf ? WORKFLOW_ONLY_PREFIXES : PATH_PREFIXES
+  const SKIP_PREFIXES = wf ? SKIP_WORKFLOW : SKIP_PROJECT
   for (const [lineNo, line] of liveLines(text)) {
     if (NEGATIVE_CONTEXT.test(line)) continue
     for (const m of line.matchAll(/`([^`\s]+)`/g)) {
@@ -141,7 +151,7 @@ function checkPaths(file, text) {
         if (!existsSync(join(workflowRoot, rel))) report(file, lineNo, '路徑不存在', token)
         continue
       }
-      if (!(workflowOnly ? WORKFLOW_ONLY_PREFIXES : PATH_PREFIXES).test(token) || looksDynamic(token)) continue
+      if (!PREFIXES.test(token) || looksDynamic(token)) continue
       if (ALLOW.has(token) || CONVENTION_DIRS.test(token) || SKIP_PREFIXES.test(token)) continue
       const clean = token
         .replace(/[),.:;]+$/, '')
@@ -157,7 +167,10 @@ function checkPaths(file, text) {
 }
 
 // ---- 檢查 2：npm script 名（只在專案模式跑：要對主 repo 的 package.json） ----
-const pkgJson = repoRoot ? JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) : {}
+// 非 Node 專案（沒有 package.json）：第 2、3 類檢查都要 package.json，整個略過並說明，不要丟 stack trace
+const hasPkg = Boolean(repoRoot) && existsSync(join(repoRoot, 'package.json'))
+if (repoRoot && !hasPkg) console.log(`ℹ️  ${repoRoot} 沒有 package.json：略過 npm script 名與套件版本兩類檢查，只檢路徑`)
+const pkgJson = hasPkg ? JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) : {}
 const scriptNames = new Set(Object.keys(pkgJson.scripts ?? {}))
 function checkNpmScripts(file, text) {
   for (const [lineNo, line] of liveLines(text)) {
@@ -202,9 +215,9 @@ function checkVersions() {
 for (const file of targets) {
   const text = readFileSync(file, 'utf8')
   checkPaths(file, text)
-  if (!workflowOnly) checkNpmScripts(file, text)
+  if (hasPkg) checkNpmScripts(file, text)
 }
-if (!workflowOnly) checkVersions()
+if (hasPkg && existsSync(join(repoRoot, 'CLAUDE.md'))) checkVersions()
 
 const mode = workflowOnly ? '；只掃制度 repo：只檢路徑' : ''
 if (findings.length) {
