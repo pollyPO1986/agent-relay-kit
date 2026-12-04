@@ -30,7 +30,7 @@
   新增 hook 腳本放 `hooks/` 即可，不用動 bootstrap。❌ 反例：合併 fragment 時讓模型把 `$HOME` 展開成本機絕對路徑——換機又壞。
 
 - **settings 明文機密：「Yes, and don't ask again」會把指令規則寫進設定檔（官方 permissions 文件查證）。**
-  - 機制：規則存到「git repo root 的 `.claude/settings.local.json`，經 worktree 解析回主 checkout」，整個 repo 的後續 session 都生效。多數情況存成前綴（如 `npm test *`），複合指令每段各存一條；但產生規則的演算法官方沒寫，**不能排除整行原樣存下**——指令裡若帶 token／密碼就跟著變明文。與訂閱登入憑證無關（那在 Keychain）。
+  - 機制：規則存到「git repo root 的 `.claude/settings.local.json`，經 worktree 解析回主 checkout」，整個 repo 的後續 session 都生效（該檔是 symlink 時寫入會被拒，見 §3「拒絕經過 symlink 寫專案的 settings 檔」）。多數情況存成前綴（如 `npm test *`），複合指令每段各存一條；但產生規則的演算法官方沒寫，**不能排除整行原樣存下**——指令裡若帶 token／密碼就跟著變明文。與訂閱登入憑證無關（那在 Keychain）。
   - 外洩路徑＝指令帶實值（預防＝`LOCAL_TOOLBOX.md` §2「指令字串裡不放機密值」）＋該檔沒被 gitignore 而入版控（bootstrap §5 會警告未 gitignore）。
   - 偵測：①自動——使用者層 SessionStart hook `hooks/secret-scan-session.sh` 開場掃 `~/.claude/settings.json`＋當前專案主 checkout 的兩個 settings 檔，命中才注入警告（只報檔案:行號＋類型、不印值；設計見 `hooks/README.md` §7）②手動全掃——`hooks/secret-scan-session.sh --all`（家目錄 5 層內全部 `.claude/settings*.json`，約 1–5 秒；`/audit-workflow` workflow scope 會跑）。正則清單只住該腳本。
   - 處置（命中時）：①刪掉該行規則（直接編輯該 settings 檔）②到服務商撤銷並重發該憑證——刪檔不等於安全，值可能已在 transcript 或備份裡 ③若該檔曾入版控，查 `git log -p -- <檔>`；歷史裡有就要改寫歷史（`git filter-repo --replace-text`，先 `git clone --mirror` 備份），已 push 的還要通知協作者重 clone——這步屬不可逆操作，交使用者拍板執行。處理時不要把機密值複述進對話。
@@ -64,7 +64,12 @@
   `bootstrap.sh`（它會備份舊 link 重接）。
 - 「模型好像忘了規範」時，先 `ls -la` 驗 symlink 有沒有斷，再懷疑別的。
 - **刪掉或改名 `agents/<名>.md` 後，`~/.claude/agents/` 會留下死 symlink，bootstrap 不會清。** bootstrap 對 agents 是逐檔建連結（`bootstrap.sh` 2-2 段），它的死連結預檢只查 `~/.claude/personal/`。查法：`find ~/.claude/agents -maxdepth 1 -type l ! -exec test -e {} \; -print`，有輸出就是死連結；確認是本 repo 的舊檔後，用 `rm` 刪掉那條連結（不要刪到非本 repo 管理的 agent）。
-- **⚠️ 未驗證：`/skills` 選單切換 skill 開關，可能把 symlink 的 `.claude/settings.local.json` 換成真檔。** 選單會把 `skillOverrides` 寫進這個檔；如果寫檔方式是「寫新檔再取代」，symlink 就會變成真檔，之後改個人層母本不再生效，也不會報錯。做法：要開關 skill 一律直接改母本（`<個人層母本>/<專案>/settings.local.json`），不用 `/skills` 選單；用過選單的話，`ls -la <專案>/.claude/settings.local.json` 確認還是 symlink。實際測過後改寫本條。
+- **Claude Code 拒絕經過 symlink 寫專案的 settings 檔：「以後都允許」存不進 symlink 佈署的 `.claude/settings.local.json`。**
+  - 症狀：權限提示選「Yes, and don't ask again」後跳出 `Couldn't save this change to <專案>/.claude/settings.local.json, so it may stop applying when settings change or Claude Code restarts. Check that the file holds valid JSON and that you can write to it and its folder…`。錯誤訊息叫你查 JSON 和寫入權限，但兩者都正常；symlink 還在，沒被換成真檔。這條規則只在當次 session 有效。
+  - 機制（Claude Code 2.1.332 安裝檔內的程式碼查證；官方文件沒寫原因）：寫 settings 時，`localSettings`（`settings.local.json`）與 `projectSettings`（`settings.json`）都設成不允許經過 symlink，開檔帶 `O_NOFOLLOW`，碰到 symlink 就丟 `SymlinkWriteRefusedError` 拒寫；連上層資料夾也逐層檢查，`.claude/` 本身是 symlink 一樣被拒。只有使用者層 `~/.claude/settings.json`（以及位在 Claude Code 設定資料夾裡的檔）允許經過 symlink 寫入。程式裡有一段「拒寫後改走 symlink 重試」的備援，但這一版的開關寫死成關閉。官方 settings 文件只寫到結果：寫不進去時（例「links it to a read-only copy」）「the change applies to the current session」，沒寫 symlink 會被拒。容易混淆的另一條：git 追蹤中的 `settings.local.json` 也只在本次 session 生效（CHANGELOG 2.1.323），但它看的是專案 repo 自己的 index，symlink 佈署時該檔被 gitignore、不會走那條。改版後行為可能變，懷疑時用下面的查法重驗。
+  - 做法（symlink 佈署的專案要加規則時）：①當下選「Yes」（只允許這次），不要選「以後都允許」②把規則直接寫進母本（`<個人層母本>/<專案>/settings.local.json` 的 `permissions.allow`），格式照 Claude Code 自己寫的樣子，例如 `Bash(git fetch *)`（指令＋空格＋`*`）③開新 session 一定讀得到（同一個 session 會不會即時重新載入，未驗證）。要開關 skill 也一樣改母本的 `skillOverrides`，不用 `/skills` 選單：選單寫的是同一個檔，依同一段寫檔程式推論也會被拒寫（未實測）。❌ 反例：為了讓「以後都允許」能用，把 symlink 換成真檔——之後改母本不再生效，也不會報錯。
+  - 查法：`ls -l <專案>/.claude/settings.local.json` 有箭頭＝symlink，這條就適用。重驗機制：`strings "$(readlink -f "$(command -v claude)")" | grep -c SymlinkWriteRefusedError`，大於 0 代表這一版還有拒寫機制。
+  - 相關：§1「settings 明文機密」條寫的「規則存到 git repo root 的 `settings.local.json`」，在 symlink 佈署的專案會落到本條的拒寫。
 - **agent-relay-kit 本身不要開 git
   worktree**：佈署 symlink 以絕對路徑指向主 checkout，worktree 上的修改不會生效（改了沒反應的鬼打牆）。在主 checkout 裡切分支沒問題，但切出期間分支內容就是線上內容；什麼時候開分支見 repo `CLAUDE.md`「分支看大小分流」。
 
@@ -152,3 +157,4 @@
 | 2026-11-30 | 保鮮掃描修正：§3「Edit／Write 工具拒寫 symlink」條的註記位置改成全域個人層 `_global.md` §0（原寫專案個人層）；§8 開頭說明拿掉會飄移的行號，改用引句。 |
 | 2026-11-30 | 保鮮掃描修正：檔頭「附日期與證據」改成「附證據（出處、版本號），日期只寫在變更紀錄」，跟 `CODING_STYLE.md` §6-1 對齊。 |
 | 2026-12-03 | 改名：repo 名 `claude-workflow` → `agent-relay-kit`（內文全改；變更紀錄表保留舊名，那是歷史）。 |
+| 2026-12-04 | §3「`/skills` 選單可能把 symlink 換成真檔」（未驗證）改寫成「Claude Code 拒絕經過 symlink 寫專案的 settings 檔」：在 Claude Code 2.1.332 安裝檔的程式碼查到 `localSettings`／`projectSettings` 寫入不允許經過 symlink（`O_NOFOLLOW`＋`SymlinkWriteRefusedError`），是拒寫、不是換成真檔；補症狀、改母本的做法、重驗查法。§1「settings 明文機密」條加指標。緣起：使用者在 symlink 佈署的專案選「以後都允許」時存檔失敗。 |
