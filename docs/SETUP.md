@@ -217,6 +217,8 @@ Settings → Notifications 有開嗎；③其餘見 `rules/KNOWN_ISSUES.md`。
 - ❌
   **不需要跑**：只是「修改」既有制度檔的內容——symlink 指向不變，母本存檔即生效（新 session 就會讀到）。
 
+> **改了 `bootstrap.sh` 本身之後**：先跑 `bash tests/run-bootstrap-smoke.sh`（本 repo 根目錄；全在暫存目錄裡跑，不碰你的 `~/.claude`、個人層母本與專案；預設用 `/bin/bash` 執行 bootstrap，macOS 上就是內建 bash 3.2）。全綠再開 PR；CI 會在 Linux 與 macOS 各跑一次。
+
 ### 需要下 `/ko` 的情境（在 Claude Code 對話裡打）
 
 > `/ko` 是 Kick-off 的縮寫，指令資料夾為 `skills/ko/`。舊名 `/orient` 已停用，文件中若看到請當作 `/ko`。

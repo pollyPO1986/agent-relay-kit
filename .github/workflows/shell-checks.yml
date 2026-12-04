@@ -1,6 +1,7 @@
 # Shell 腳本檢查：①shellcheck 掃 bootstrap.sh、hooks/、tools/、tests/ 的 .sh（warning 以上就失敗）
-# ②bash-guard 回歸測試（tests/bash-guard-cases.tsv；改正則先加案例）。
-# 本機等同指令：shellcheck -x -P SCRIPTDIR bootstrap.sh hooks/*.sh tools/*.sh tests/*.sh ；bash tests/run-bash-guard-tests.sh
+# ②bash-guard 回歸測試（tests/bash-guard-cases.tsv；改正則先加案例）③bootstrap 冒煙測試（Linux＋macOS 各跑一次）。
+# 本機等同指令：shellcheck -x -P SCRIPTDIR bootstrap.sh hooks/*.sh tools/*.sh tests/*.sh ；bash tests/run-bash-guard-tests.sh ；
+#   bash tests/run-bootstrap-smoke.sh
 name: shell-checks
 
 on:
@@ -25,3 +26,18 @@ jobs:
         run: shellcheck -S warning -x -P SCRIPTDIR bootstrap.sh hooks/*.sh tools/*.sh tests/*.sh
       - name: bash-guard 回歸測試
         run: bash tests/run-bash-guard-tests.sh
+      - name: bootstrap 冒煙測試（Linux bash 5）
+        run: bash tests/run-bootstrap-smoke.sh
+
+  # bootstrap 實際是在 macOS 內建 bash 3.2（/bin/bash）上跑的：只測 Linux 抓不到 3.2 的語法與 BSD 工具差異。
+  # 只跑冒煙測試這一步，控制 macOS runner 的用量。
+  bootstrap-smoke-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 確認直譯器與工具
+        run: |
+          /bin/bash --version | head -1
+          command -v jq >/dev/null || brew install jq
+      - name: bootstrap 冒煙測試（macOS /bin/bash 3.2）
+        run: bash tests/run-bootstrap-smoke.sh
