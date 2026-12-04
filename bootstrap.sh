@@ -61,7 +61,13 @@ usage() {
   echo "  母本目錄＝${PROJECTS_DIR}（環境變數 PERSONAL_SETTINGS_DIR 可改）；底下沒有該專案＝範本模式，必須給目標路徑" >&2
   if [ -d "${PROJECTS_DIR}" ]; then
     echo "可用專案：" >&2
-    ls "${PROJECTS_DIR}" | grep -v '^_' >&2 || true
+    # 只列資料夾（每個專案一個資料夾）；_ 開頭的是全域層等共用檔，不算專案
+    for d in "${PROJECTS_DIR}"/*/; do
+      [ -d "${d}" ] || continue
+      d="${d%/}"
+      case "$(basename "${d}")" in _*) continue ;; esac
+      echo "  $(basename "${d}")" >&2
+    done
   fi
 }
 

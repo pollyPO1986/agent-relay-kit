@@ -20,11 +20,13 @@ agent-relay-kit/
 ├── user-settings-fragment.json     ← 使用者層設定片段（permissions.allow／permissions.ask／hooks，內容見片段 `_comment`；合併進 ~/.claude/settings.json）
 ├── .github/workflows/doc-refs.yml  ← CI：每個 PR 與 push 到 master 時跑 checkDocRefs（只掃本 repo）與 checkReadmeSync，文件引用斷掉或兩語系 README 結構不同步就失敗
 ├── .github/workflows/markdown-lint.yml ← CI：同樣時機跑 markdownlint-cli2，只檢查 Markdown 格式、不改檔
+├── .github/workflows/shell-checks.yml ← CI：同樣時機跑 shellcheck（bootstrap.sh、hooks/、tools/、tests/）與 bash-guard 回歸測試
 ├── .github/ISSUE_TEMPLATE/         ← Issue 表單：只有「問題回報」一種（中英並列），關閉空白 Issue
 ├── .markdownlint-cli2.jsonc        ← 上面那道格式檢查的規則開關（每條關掉的規則都寫了理由）；只給 CI 用、不佈署到專案
 ├── templates/                      ← 個人層範本（PERSONAL_GLOBAL／PERSONAL_PROJECT；沒有個人層母本目錄時 bootstrap 從這裡複製真檔）＋ HANDOFF 範本（`/setup` 建換窗檔用）
 ├── hooks/                          ← hooks 腳本（筆記模組：PostCompact 寫 HANDOFF 自動快照、SessionStart(compact) 提醒先讀 HANDOFF；需求卡：SessionStart／UserPromptSubmit 注入 task-card；機密掃描：SessionStart 掃 settings 明文機密；指令守門：PreToolUse 攔 sed -i 與裸呼叫 python；由 user-settings-fragment.json 以 $HOME/.claude/agent-relay-hooks/<腳本> 這個固定入口掛載）
 ├── tools/                          ← 個人工具（checkDocRefs.mjs 文件引用機械檢查、checkReadmeSync.mjs 兩語系 README 結構比對、token-usage.sh 用量盤點；零依賴）
+├── tests/                          ← 回歸測試（bash-guard-cases.tsv 案例＋run-bash-guard-tests.sh；CI 的 shell-checks 會跑；不佈署）
 ├── docs/                           ← 安裝佈署說明、設計說明、PR 範本（給人看；非制度檔、不佈署、不進 symlink）
 │   ├── SETUP.md                    ← 安裝、佈署模型、個人層母本目錄、新機建置、日常使用時機、接入新專案
 │   ├── CONCEPTS.md                 ← 本檔：設計、名詞、流程重點、筆記 profile、可攜性

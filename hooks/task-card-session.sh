@@ -8,7 +8,7 @@
 #     matcher 已排除 compact，這裡再檢查 source 一次當保險（matcher 設定漂移時仍不疊加）。
 #   - UserPromptSubmit：至多兩行。
 #     ①需求卡提醒＋全文路徑（省 token）。不印：放行／暫緩回覆（開始派工、不要派工、先放著，含其後接補充）
-#       與 slash command（/ 開頭）。hook 分不出「新任務」與「追問」，這層語意判斷寫在 task-card.md 開頭交給模型。
+#       與 slash command（「/名稱」後接空白或結尾；/Users/… 這類路徑開頭的訊息照常印）。hook 分不出「新任務」與「追問」，這層語意判斷寫在 task-card.md 開頭交給模型。
 #     ②語言提醒：除了空訊息，每則都印（含開始派工、slash command——之後常接長段作業與結構化回報，最容易滑成別的語言）。
 #       語言讀 ~/.claude/personal/_global.md 的 setup:language（/setup 寫入）；讀不到、值是 TODO、死連結＝不印。
 # 限制：只保證「注入」，不保證模型照做；要硬擋改檔需另加 PreToolUse 閘門（hooks/README.md §6）。
@@ -54,10 +54,15 @@ case "${event}" in
     # 去掉開頭空白，避免「  開始派工」漏判
     prompt="$(printf '%s' "${prompt}" | sed -e 's/^[[:space:]]*//')"
     [ -n "${prompt}" ] || exit 0
-    case "${prompt}" in
-      /*|開始派工*|不要派工*|先放著*) ;;
-      *) printf '📋 新任務先交需求卡，格式見 %s\n' "${CARD}" ;;
-    esac
+    # slash command＝「/名稱」後接空白或結尾；/Users/x 這類以絕對路徑開頭的訊息不算
+    if printf '%s' "${prompt}" | head -n1 | grep -Eq '^/[A-Za-z][A-Za-z0-9:_-]*([[:space:]]|$)'; then
+      :
+    else
+      case "${prompt}" in
+        開始派工*|不要派工*|先放著*) ;;
+        *) printf '📋 新任務先交需求卡，格式見 %s\n' "${CARD}" ;;
+      esac
+    fi
     lang_reminder
     ;;
 esac

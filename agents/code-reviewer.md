@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: 專案 code review 二層審查員。在子任務或 milestone 收尾、需要對 diff 做「內建 /code-review 之外的專案 checklist 勾稽」時使用。唯讀，不改檔。
+description: 專案 code review 二層審查員。在子任務或 milestone 收尾、需要對 diff 做「內建 /code-review 之外的專案 checklist 勾稽」時使用。唯讀，不改檔（Bash 只准跑 git diff／log 等唯讀指令；這條靠下方指示約束，工具層沒有強制）。
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: medium
