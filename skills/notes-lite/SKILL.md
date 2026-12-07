@@ -33,7 +33,7 @@ description: 筆記 profile：最小結構——筆記目錄只有一個 HANDOFF
 
 ## 判準
 
-- ✅ 正例：subagent 回報「筆記候選：定案＝無；踩坑＝無；狀態變更＝H-S1 第 3 項完成（commit abc123）；新待辦＝header 缺 a11y 標籤」→ 指揮官勾「待辦」段該項並附 commit、加一條新待辦；回覆寫「📝 已更新筆記 → H-S1 #3 完成、新增 1 條待辦」。
+- ✅ 正例：subagent 回報「筆記候選：定案＝無；踩坑＝無；狀態變更＝`<待辦項編號>` 完成（commit abc123）；新待辦＝header 缺 a11y 標籤」→ 指揮官勾「待辦」段該項並附 commit、加一條新待辦；回覆寫「📝 已更新筆記 → `<待辦項編號>` 完成、新增 1 條待辦」。
 - ❌ 反例：怕資訊遺失，在 HANDOFF 底下另開「歷史」段堆舊紀錄——notes-lite 沒有留底區是刻意的；需要留底＝換 profile。
 
 ## 變更紀錄
@@ -42,3 +42,4 @@ description: 筆記 profile：最小結構——筆記目錄只有一個 HANDOFF
 | --- | --- |
 | 2026-11-12 | 新建（C-0-4 profile 批）：收攏原散落在 SESSION_LOOP §4 lite 欄、協定 §3 待辦段、`/setup` 第 3 步的 lite 模式規則。 |
 | 2026-11-24 | HANDOFF 建檔改指範本 `templates/HANDOFF.template.md`（骨架從 COLLAB §3 搬出）。 |
+| 2026-12-07 | 公開化去識別：作者專案的真實代號、檔名、路徑換成虛構或泛稱，外部 commit 編號改佔位，「主管」「公司」改中性說法（原則與正反例不變）。 |
