@@ -127,10 +127,11 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-11-06 | 新增 §6 需求卡注入 hook（`task-card-reminder.sh`＋`task-card.md`）。同日改制：拆成 SessionStart 全文一次＋UserPromptSubmit 一行提醒（新增 `task-card-session.sh`）。同日再收斂：兩事件合併為一支 `task-card-session.sh`（依 `hook_event_name` 分流），刪除 `task-card-reminder.sh`。 |
 | 2026-11-10 | 新增 §7 開場機密掃描 hook（`secret-scan-session.sh`；資安提案 H 段拍板 A 案＝SessionStart 窄掃，`--all` 手動全掃）。 |
 | 2026-11-18 | 新增 §8 Bash 指令守門 hook（`bash-guard.sh`）：原本寫在 settings 的 python 攔截 inline command 搬進腳本（正則不變，新舊 10 案判定一致），新增 `sed -i`／`perl -i` 就地改檔攔截；上線前實測 54 案全過（測試檔依使用者決定不留 repo）。 |
-| 2026-11-19 | §6 `UserPromptSubmit` 加語言提醒（讀 `setup:language`，除空訊息外每則都印，不套用需求卡略過規則）。緣起：作者電商專案的窗兩次在長 session 後段整則回覆變英文；語言規則副本先前已收斂到只剩 `_global.md` 一處、只在開場載入一次（與英文回覆的因果未證實）。 |
+| 2026-11-19 | §6 `UserPromptSubmit` 加語言提醒（讀 `setup:language`，除空訊息外每則都印，不套用需求卡略過規則）。緣起：作者專案的窗兩次在長 session 後段整則回覆變英文；語言規則副本先前已收斂到只剩 `_global.md` 一處、只在開場載入一次（與英文回覆的因果未證實）。 |
 | 2026-11-24 | 內文日期瘦身（CODING_STYLE §6-1）：修改足跡標籤（〔…立／增訂／定〕）刪除；正反例與實證留事件、刪日期；查證錨點留出處與版本號、刪日期；只剩歷史的子句刪除。 |
 | 2026-11-30 | 保鮮掃描修正：標題與檔頭簡介補上 §7、§8；§5「不想要」那句的密鑰掃描節號改成 §7。 |
 | 2026-11-30 | 保鮮掃描修正：§7 離線測試的實測紀錄拿掉「11 檔」檔案數（會隨環境變），改寫「全數零命中」。 |
 | 2026-12-02 | `task-card.md` 補回「開始派工」時怎麼解讀「要你決定」：寫「無」直接照卡片做、有題目沒作答照建議、針對某題作答就照答案，例外：不可逆的題（刪除、覆寫、🔴 級異動）只回「開始派工」不算數，要單獨再問。緣起：公開化清單留的坑，使用者當次拍板。 |
 | 2026-12-04 | hooks 入口改名：`~/.claude/workflow-hooks` → `~/.claude/agent-relay-hooks`（避開 Claude Code 自己的 workflow 功能撞名、一看就知道屬於本工具包）；舊入口由 bootstrap 在 settings 不再使用後移除。 |
 | 2026-12-04 | 技術審查修正：§8 bash-guard 指令位置補 `then`／`do`／`else`／`time`／`!`／`{`／`nohup`／`timeout`／`VAR=值` 前綴，python 認版本尾碼，sed 認 `-I` 並加開關邊界，新增 git force push 攔截；**回歸測試改留 repo**（`tests/bash-guard-cases.tsv` 70 案＋CI `shell-checks`，推翻 2026-11-18「測試檔不留 repo」的決定——正則一改再改，沒有回歸保護容易改壞，使用者同意）。§1～§5 自動快照：標記改成必須獨佔一行（替換與計數同一判準）、摘要內的標記改寫成 `handoff-quoted`、寫入時保留 symlink 與原權限、主 checkout 路徑含空白也能定位、測試變數改成要加 `HANDOFF_TEST_MODE=1`。§6 slash command 判斷不再把 `/Users/…` 路徑開頭的訊息當指令。§7 機密掃描加 6 類（GitLab、Google API key、`curl -u`、`PGPASSWORD`、通用 KEY／TOKEN 變數、`--token` 參數），`--all` 連 `settings*.json.bak-*` 一起掃。 |
+| 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |

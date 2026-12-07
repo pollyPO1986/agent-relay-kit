@@ -16,18 +16,18 @@
 
 **驗收條件預設寫真資料**：驗法欄預設寫「真上游＋驗收用的真實資料」，不寫「樣本」「mock」——只有使用者**當次**明說才用樣本。樣本是真資料的子集且會落後，缺口≠阻塞。要宣稱「阻塞」或「上游缺欄位」前**依序走完**，跳步＝未驗：
 
-1. 讀對方（協作者）的文件：改名／正規化／各 spec——改名與刪欄的決策通常都寫在那裡；
+1. 讀其他角色的介面文件（spec、改名紀錄）——改名與刪欄的決策通常都寫在那裡（哪些文件屬於誰，見 `JUDGMENT_RUBRICS.md` §7）；
 2. 樣本對照：確認樣本裡是不是真的沒有、還是換了名字；
 3. **直接打真上游**（`curl <真上游>/...`）確認真實資料有沒有涵蓋該情境；
-4. 三步都確認缺了，才登同步單請對方補。
+4. 三步都確認缺了，才請負責那個介面的角色補。
 
 - ✅ 正例：驗收條件「售完狀態商品在列表顯示『售完』標籤（驗法：curl 真上游取使用者在後台建好的售完商品，頁面實跑）」。
-- ❌ 反例：樣本沒有售完情境就寫「阻塞：請協作者補樣本」——真上游早有使用者建好的測試商品；另一次只憑 schema grep 就登「上游缺排序欄位」同步單，欄位其實早在協作者正規化文件裡改成字串陣列。判斷「算不算完成」的反例見 `JUDGMENT_RUBRICS.md` §2。
+- ❌ 反例：樣本缺某個情境就寫「阻塞：請後端補樣本」——真上游早就有涵蓋該情境的資料；另一次只憑搜尋結果就回報「上游缺欄位」，欄位改名其實早寫在後端的介面文件裡。判斷「算不算完成」的反例見 `JUDGMENT_RUBRICS.md` §2。
 
 ## 2. 測什麼（優先序由高到低）
 
 1. **資料邊界**：BFF endpoint 的回應形狀、schema 解析真實樣本是否通過——形狀錯是最貴的錯。
-2. **條件渲染分支**：欄位缺值／空陣列／null 時 UI 是否不炸（稀疏資料店家是既有教訓：nullable 欄位讓元件爆掉）。
+2. **條件渲染分支**：欄位缺值／空陣列／null 時 UI 是否不炸（既有教訓：欄位很稀疏的真實資料讓 nullable 欄位把元件弄爆）。
 3. **改動的主流程**：這次 diff 直接影響的使用者可見行為。
 4. **回歸點**：跟這次改動共用資料或元件的既有功能。
 5. **接線／產物**：搬檔或改樣式時，**一起驗讓檔案生效的接線**——config 注入段（css 清單、preprocessor 選項）、module 註冊、alias；樣式類改動驗到 **build 產物真的含目標規則**（`grep '<目標 class 或 keyframes 名>' .output/**/*.css` 或等價指令），只驗 DOM 有 class 不算、只驗「檔案存在」不算。判準一句話：**「指令全綠、功能在、只是沒動畫／沒 token」＝未通過**。三個獨立事件都是「有檔案、沒載入」型靜默失效（搬樣式檔漏 config 注入、拆功能搬漏共用檔動畫、樣式鏈斷掉但 DOM class 齊全），lint／typecheck／build 全綠也抓不到。
@@ -47,8 +47,8 @@
 | Schema 對真實樣本 | 寫臨時腳本用 `safeParse` 解析真實樣本 JSON（樣本庫位置記在該專案個人層 §5），跑完即刪 | schema 與真實資料形狀對齊 |
 | 頁面實跑 | 開 dev server 實際走過受影響的頁面／流程（可用內建 `/run` skill 起 dev server 端到端驅動） | 使用者可見行為 |
 | 邊界資料實測 | 換「稀疏／極端」樣本（欄位缺、空陣列、超長字串）重打同一流程 | 條件渲染分支 |
-| 多情境驗證 | 多店家／多 host 各跑一輪（多租戶類專案必做） | 租戶間差異不炸 |
-| UI 量測 | **不憑印象或推導，要實測**：不確定的 CSS／框架行為先驗再回答；數值一律真瀏覽器 CDP `Runtime.evaluate` 取 `getComputedStyle`（Chrome 開 `--remote-debugging-port`，Node 原生 `WebSocket` 連，不必裝套件）。❌ 反例：任選子項字級照截圖估 16／14px，實測 18／16px；agent 從 CSS 層層推算 `.text-mark` 約 21px，實測 16px。⚠️ **headless Chrome 截圖寬度陷阱**：CLI `--headless=new --screenshot --window-size=390,844` **實際在 500×757 渲染、再把 PNG 裁成 390×844**（`--headless` 舊模式同樣；實測 Chrome 151，升版後用下方驗證法複測），窄寬度截圖的「元素右溢出被裁掉」是假 RWD bug。凡結論跟寬度有關（RWD、斷點、容器寬、溢出），一律先用 CDP `Emulation.setDeviceMetricsOverride` 設 viewport（width／height／deviceScaleFactor／mobile），再截圖或量 `getBoundingClientRect()`；桌機單一寬度（≥ 500）的截圖不受影響。**驗證法**：做一頁只印 `innerWidth + "x" + innerHeight` 的 HTML，用同一指令截一張——顯示 `500x757` 就是中招。❌ 反例：商品明細窗被兩個 agent 用同法各截一次、同判「手機破版」，測試頁才拆穿（換驗法的規則見 `MODEL_DISPATCH.md` §6） | 樣式對齊、量測值；截圖與推導都不算證據 |
+| 多情境驗證 | 多租戶／多網域各跑一輪（多租戶類專案必做） | 租戶間差異不炸 |
+| UI 量測 | **不憑印象或推導，要實測**：不確定的 CSS／框架行為先驗再回答；數值一律真瀏覽器 CDP `Runtime.evaluate` 取 `getComputedStyle`（Chrome 開 `--remote-debugging-port`，Node 原生 `WebSocket` 連，不必裝套件）。❌ 反例：任選子項字級照截圖估 16／14px，實測 18／16px；agent 從 CSS 層層推算 `.badge-label` 約 21px，實測 16px。⚠️ **headless Chrome 截圖寬度陷阱**：CLI `--headless=new --screenshot --window-size=390,844` **實際在 500×757 渲染、再把 PNG 裁成 390×844**（`--headless` 舊模式同樣；實測 Chrome 151，升版後用下方驗證法複測），窄寬度截圖的「元素右溢出被裁掉」是假 RWD bug。凡結論跟寬度有關（RWD、斷點、容器寬、溢出），一律先用 CDP `Emulation.setDeviceMetricsOverride` 設 viewport（width／height／deviceScaleFactor／mobile），再截圖或量 `getBoundingClientRect()`；桌機單一寬度（≥ 500）的截圖不受影響。**驗證法**：做一頁只印 `innerWidth + "x" + innerHeight` 的 HTML，用同一指令截一張——顯示 `500x757` 就是中招。❌ 反例：某個彈窗被兩個 agent 用同法各截一次、同判「手機破版」，測試頁才拆穿（換驗法的規則見 `MODEL_DISPATCH.md` §6） | 樣式對齊、量測值；截圖與推導都不算證據 |
 | 黃金並排截圖 | 有線上／舊版頁可對照的畫面改動**必做**：本機 Chrome headless（零依賴、不裝 Playwright）舊新各截一張、逐區塊比對；寬度依上一列用 CDP 設 viewport；截圖存 scratchpad。內容差異先判斷是否資料漂移，結構／樣式差異才是重點 | 指令全綠但畫面不對（樣式鏈斷、容器寬不一致） |
 | 互動行為排查 | **行為異常先插監聽器印事件流，不要用猜的**：在頁面對可疑元素掛 event listener（pointer／keyboard／focus）把事件序列印出來，再下結論。✅ 正例：滑鼠拖曳只動得了第一格，印事件流才看到 `lostpointercapture`——根因是 `<img>` 預設 `draggable` 觸發原生 DnD 釋放 capture，用猜的看不出來 | 互動 bug 的真正根因，避免連環改 config 的盲修 |
 | 觸控手勢驗證 | **CDP 的 `Input.dispatchTouchEvent` 不夠**：要在頁內自行派發 `PointerEvent`（`Runtime.evaluate` 內建構並 dispatch，才走得到元件的 pointer handler）。⚠️ 兩個必備開關，少了會假陰性——`Emulation.setFocusEmulationEnabled` 與 `Page.setWebLifecycleState`（headless 背景分頁不跑 `requestAnimationFrame`、`setTimeout` 也被節流，動畫與轉場類斷言會全數假失敗）。⚠️ **手勢的最終驗收一定要真機**：合成事件不經 iOS 的手勢仲裁，系統層的縮放／捲動接管在 headless 不會重現（圖片燈箱批連踩三輪才定位） | 手勢互動能不能跑起來（真機才驗得到系統手勢衝突） |
@@ -96,11 +96,12 @@ fresh-context 只隔離記憶、不隔離方法——**派驗收單時要指定�
 
 | 日期 | 異動 |
 | --- | --- |
-| 2026-11-09 | memory 稽核落地：§1 加「驗收條件預設寫真資料」＋宣稱阻塞前四步查證順序（讀對方文件→樣本對照→curl 真上游→才登同步單）＋正反例；§2 加第 5 優先「接線／產物」（config 注入、module 註冊、alias；樣式驗到 build 產物含目標規則；指令全綠只是沒動畫＝未通過）；§3「UI 量測」列加 headless Chrome `--window-size` 截圖寬度陷阱 ⚠️（實際 500×757 渲染再裁切；寬度結論一律 CDP `Emulation.setDeviceMetricsOverride`；`innerWidth` 測試頁驗證法）；§4 末加「第二意見要換驗法」指標（全文 `MODEL_DISPATCH.md` §6）。 |
+| 2026-11-09 | memory 稽核落地：§1 加「驗收條件預設寫真資料」＋宣稱阻塞前四步查證順序（讀對方文件→樣本對照→curl 真上游→才請對方補）＋正反例；§2 加第 5 優先「接線／產物」（config 注入、module 註冊、alias；樣式驗到 build 產物含目標規則；指令全綠只是沒動畫＝未通過）；§3「UI 量測」列加 headless Chrome `--window-size` 截圖寬度陷阱 ⚠️（實際 500×757 渲染再裁切；寬度結論一律 CDP `Emulation.setDeviceMetricsOverride`；`innerWidth` 測試頁驗證法）；§4 末加「第二意見要換驗法」指標（全文 `MODEL_DISPATCH.md` §6）。 |
 | 2026-11-09 | 保鮮第 8 輪修正：§「新增依賴」模板相容性欄去寫死版本（node 24）、改指專案 project-facts。 |
 | 2026-11-10 | 保鮮第 8 輪：§3 手段箱「UI 量測」後新增「黃金並排截圖」列（有線上／舊版對照的畫面改動必做；原只住 memory）。 |
-| 2026-11-24 | 公開化去識別化：作者專案名稱與內部專名（店家代碼、後端函式與檔名、筆記檔名）改成泛稱或刪掉實例子句，事件與規則本體不變；改寫到的句子一併拿掉內文日期。 |
+| 2026-11-24 | 公開化去識別化：作者專案名稱與內部專名（租戶代碼、後端函式與檔名、筆記檔名）改成泛稱或刪掉實例子句，事件與規則本體不變；改寫到的句子一併拿掉內文日期。 |
 | 2026-11-24 | 內文日期瘦身（CODING_STYLE §6-1）：修改足跡標籤（〔…立／增訂／定〕）刪除；正反例與實證留事件、刪日期；查證錨點留出處與版本號、刪日期；只剩歷史的子句刪除。 |
 | 2026-11-24 | 專案權威檔路徑不再寫死 `docs/front-end/rules/`：只寫檔名 `project-facts.md`／`review-checklist.md`，位置規則見 `MAINTENANCE_AND_LETTER.md` §一-2。 |
 | 2026-11-30 | 保鮮掃描修正：§3 手段箱上方標明指令欄是作者專案的實例。 |
 | 2026-12-01 | 公開化去識別化：§1 反例的上游欄位名改成泛稱「排序欄位」。 |
+| 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
