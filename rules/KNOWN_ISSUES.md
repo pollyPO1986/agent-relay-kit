@@ -86,7 +86,7 @@
 - **個人層 skill 會蓋掉專案層的同名 skill（官方 `code.claude.com/docs/en/skills`）**
   - 官方原文：「Enterprise over personal, and personal over project. With `deploy` in both `~/.claude/skills/` and the project's `.claude/skills/`, `/deploy` runs the personal one.」
   - **踩坑情境**：把團隊專案裡的 skill 複製到個人層改成通用版，卻沿用同一個名字。之後在那個專案打 `/<名>`，跑的是個人層的通用版，和同事用的專案版規則不同，而且不會有任何提示。專案層那份是否還會出現在 `/` 選單，文件沒寫。
-  - **做法**：個人層的通用版一律取不同名字。實例：作者專案的專案層有 `task-tickets`，個人層通用版因此取名 `issue-tickets`。新增個人 skill 前，先 `ls ~/.claude/skills/` 和各專案的 `.claude/skills/` 比對名稱。
+  - **做法**：個人層的通用版一律取不同名字。實例：某專案的專案層已有同功能的開單 skill，個人層通用版因此另取名 `issue-tickets`。新增個人 skill 前，先 `ls ~/.claude/skills/` 和各專案的 `.claude/skills/` 比對名稱。
   - plugin 提供的 skill 有 `/plugin-name:skill-name` 命名空間，和個人層、專案層同名時兩者並存，不受這條影響。
   - **相關做法：個人通用 skill 不該出現在某個專案時**（例：專案已有團隊版開單 skill，不想讓個人通用版介入），在那個專案的個人 settings（`.claude/settings.local.json`，有個人層母本的話改母本）加 `"skillOverrides": { "<skill 名>": "off" }`。官方 settings 文件：off＝「Claude doesn't see the skill and /name is hidden from autocomplete」；適用個人層和專案層的 skill，不適用 plugin skill。實測（`claude -p "/context"` 看 Skills 段）只影響該專案，其他專案照常看得到；這一點官方文件沒寫。不用改 skill 本身或佈署方式。
 
@@ -133,7 +133,7 @@
   - **預防①（引用前驗）**：文件要引用 SHA 當證據時先 `git branch -r --contains <sha>`，有輸出＝遠端查得到；沒輸出就換成遠端對應 commit 的 SHA（`git log origin/<分支> --oneline --grep=<commit 標題>` 找），補一顆小 commit（經使用者同意）。對齊 worktree 到主線時（尤其發現本地 commit 與主線**內容相同但編號不同**）順手 grep 文件裡所有 SHA 欄位。
   - **預防②（快照錨定）**：分析／考古類筆記在檔頭寫明「錨定 commit `<sha>`」；下一個 session 若 HEAD 已離開錨點，先 `git diff <錨點>..HEAD -- <已挖區域路徑>`，非空就先更新快照再引用，不直接拿舊結論當現況。
   - 事件 A：差異清單的 `since` 欄填 `<舊 commit>`，使用者 rebase 推遠端後變成 `<新 commit>`，舊 SHA 遠端查不到；使用者選擇「自己 rebase 後由 Claude 補」而不改填法——所以引用前驗是常態動作，不是例外。
-  - 事件 B（舊系統 repo 考古）：進度快照錨定 `<commit>`，寫明「HEAD 離開錨點先檢查新 commit 是否碰到已挖區域再引用」；這是預防②的原型。
+  - 事件 B（另一個 repo 的歷史分析）：進度快照錨定 `<commit>`，寫明「HEAD 離開錨點先檢查新 commit 是否碰到已挖區域再引用」；這是預防②的原型。
 
 ## 變更紀錄
 
@@ -146,14 +146,14 @@
 | 2026-11-09 | 新增 §8「git 相關」（memory 稽核落地）：rebase／squash 後 SHA 失效——引用前 `git branch -r --contains <sha>` 驗遠端、分析快照錨定 commit 並在 HEAD 離開後先 `git diff <錨點>..HEAD -- <已挖區域>`；附 A（2026-10-14 差異清單 `since`）、B（2026-07-16 考古快照）兩事件。放 §7 之後不順延，因 §6 內文引用 §7 節號。 |
 | 2026-11-10 | §1 新增「settings 明文機密」條（資安提案 H 段拍板）：機制（官方 permissions 文件查證）、外洩路徑、自動／手動偵測（`hooks/secret-scan-session.sh`、`--all`）、處置三步、為何不用 SessionEnd／Stop／ConfigChange（官方 hooks 文件查證＋實測全家目錄掃描 2.8 秒）。 |
 | 2026-11-13 | §1 新增「hook command 不要寫死 claude-workflow 的絕對路徑」條（家機實測失效；使用者單次授權改 bootstrap＋live settings，改用 `~/.claude/workflow-hooks` 入口）。 |
-| 2026-11-19 | §6 新增「`.claude/rules/` 底下的檔預設開場全部載入」條，並在 AGENTS.md 條的「正確做法②」加註要靠 `claudeMdExcludes` 才成立。緣起：家機 external imports 對話框列出 rules 檔，查官方文件後在作者的電商專案實測 rules 14 檔共 79.2k 常駐；使用者選方案 A（`claudeMdExcludes` 排除），實測降到 5 檔 32.4k。 |
-| 2026-11-19 | §5 新增「個人層 skill 會蓋掉專案層的同名 skill」條（官方 skills 文件查證）。緣起：從作者電商專案的 `task-tickets` 複製通用版時查證，通用版因此改名 `issue-tickets`。 |
+| 2026-11-19 | §6 新增「`.claude/rules/` 底下的檔預設開場全部載入」條，並在 AGENTS.md 條的「正確做法②」加註要靠 `claudeMdExcludes` 才成立。緣起：家機 external imports 對話框列出 rules 檔，查官方文件後在作者的專案實測 rules 14 檔共 79.2k 常駐；使用者選方案 A（`claudeMdExcludes` 排除），實測降到 5 檔 32.4k。 |
+| 2026-11-19 | §5 新增「個人層 skill 會蓋掉專案層的同名 skill」條（官方 skills 文件查證）。緣起：從作者專案的開單 skill 複製通用版時查證，通用版因此改名 `issue-tickets`。 |
 | 2026-11-20 | §1 新增「使用者層頂層 `effortLevel` 對 Opus 5.5 無效」條（官方 settings-reference 查證）。緣起：公開化 checklist 長期資訊搬家，原本只記在 checklist。 |
 | 2026-11-20 | §3 新增「刪掉或改名 agent 後 `~/.claude/agents/` 留死 symlink」條＋查法（`find` 指令以假死連結驗證過）。緣起：同上，原本只記在 checklist I-3。 |
-| 2026-11-20 | §5「個人層 skill 會蓋掉專案層同名 skill」補「用 `skillOverrides` 在單一專案隱藏個人 skill」做法（官方 settings 文件＋實測只影響該專案）；§3 新增「`/skills` 選單可能把 symlink 的 settings.local.json 換成真檔」（未驗證）。緣起：`issue-tickets` 在作者的電商專案隔離。 |
+| 2026-11-20 | §5「個人層 skill 會蓋掉專案層同名 skill」補「用 `skillOverrides` 在單一專案隱藏個人 skill」做法（官方 settings 文件＋實測只影響該專案）；§3 新增「`/skills` 選單可能把 symlink 的 settings.local.json 換成真檔」（未驗證）。緣起：`issue-tickets` 在作者的專案隔離。 |
 | 2026-11-20 | §3「claude-workflow 不要開 worktree」條刪掉「直接在 main 上修改」，改成「主 checkout 切分支沒問題、但切出期間就是線上內容」，分流判準指向 repo `CLAUDE.md`。緣起：使用者發現 11-18 起都直接 commit 到 master，原句把「禁 worktree」寫成了「禁分支」。 |
 | 2026-11-24 | §5 的 4 條 skilld 踩坑（nitropack 知識庫污染、`.skilld/` 版控邊界、`skilld list` 遮蔽、`skilld search` 不可用）移出核心，改住使用該工具的專案個人層；標題改「skills 相關」。其中通用的一句「`grep -r` 預設不跟隨 symlink」抽成 §4 新條。`rules/archive/` 刪除（git 歷史留底），§6 載入條的「含 `archive/`」一併拿掉。 |
-| 2026-11-24 | 公開化去識別化：作者專案名稱與內部專名（店家代碼、後端函式與檔名、筆記檔名）改成泛稱或刪掉實例子句，事件與規則本體不變；改寫到的句子一併拿掉內文日期。 |
+| 2026-11-24 | 公開化去識別化：作者專案名稱與內部專名（租戶代碼、後端函式與檔名、筆記檔名）改成泛稱或刪掉實例子句，事件與規則本體不變；改寫到的句子一併拿掉內文日期。 |
 | 2026-11-24 | 內文日期瘦身（CODING_STYLE §6-1）：修改足跡標籤（〔…立／增訂／定〕）刪除；正反例與實證留事件、刪日期；查證錨點留出處與版本號、刪日期；只剩歷史的子句刪除。 |
 | 2026-11-30 | 保鮮掃描修正：§3「Edit／Write 工具拒寫 symlink」條的註記位置改成全域個人層 `_global.md` §0（原寫專案個人層）；§8 開頭說明拿掉會飄移的行號，改用引句。 |
 | 2026-11-30 | 保鮮掃描修正：檔頭「附日期與證據」改成「附證據（出處、版本號），日期只寫在變更紀錄」，跟 `CODING_STYLE.md` §6-1 對齊。 |
@@ -162,3 +162,4 @@
 | 2026-12-04 | 制度檔佈署位置搬家：§6「`.claude/rules/` 開場全部載入」條改寫——`claudeMdExcludes` 做法淘汰（會佔走專案自己的 `.claude/rules`，bootstrap 還會把專案真資料夾備份掉），改佈署到使用者層 `~/.claude/agent-relay-rules`；補 Read 允許規則實測（經 symlink 讀檔時連結與目標路徑都要允許，目標用 `//**/agent-relay-kit/…` 萬用字元）與複驗法。§1 hook 入口改名 `~/.claude/agent-relay-hooks`；§6 AGENTS.md 條「正確做法②」同步。緣起：技術審查發現 bootstrap 會覆蓋專案自有的 `.claude/rules/`。 |
 | 2026-12-04 | §3 死連結條：bootstrap 改成重跑時在結尾列出指向本 repo 或母本目錄的死連結（只列不刪），範圍從 agents 擴到 skills。 |
 | 2026-12-07 | 公開化去識別：作者專案的真實代號、檔名、路徑換成虛構或泛稱，外部 commit 編號改佔位，職場稱謂改中性說法（原則與正反例不變）。 |
+| 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |

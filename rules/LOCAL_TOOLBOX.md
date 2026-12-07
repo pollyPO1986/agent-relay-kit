@@ -60,7 +60,7 @@
 | `gh` | brew | GitHub CLI（PR／issue／API） |
 | `nvm`＋node／`npm` | `~/.nvm`（node 版本依各專案 `project-facts.md`，本檔不寫死數字） | 每個 node 類指令前置 `nvm use <版本>` |
 | `tsx` | npm 全域（裝在該專案 nvm node 版本內） | TS 腳本直接執行 |
-| `docker`／`docker-compose` | docker-desktop（`/usr/local/bin`） | 容器操作（如舊站 artisan dump、local-redis） |
+| `docker`／`docker-compose` | docker-desktop（`/usr/local/bin`） | 容器操作（如匯出舊系統資料、本機快取服務） |
 | `sqlite3` | macOS 內建 | 輕量 DB 查驗 |
 | `uv`／`uvx` | brew | **Python 唯一入口**（§2 慣例；`uv run` 跑腳本、`uvx` 跑一次性工具） |
 | `kubectl` | docker-desktop（`/usr/local/bin`） | **限唯讀查詢**（`get`／`describe`／`logs`／`top`）；異動類（`apply`／`delete`／`edit`／`scale`／`rollout`…）一律先問 |
@@ -89,3 +89,4 @@
 | 2026-11-24 | 內文日期瘦身（CODING_STYLE §6-1）：修改足跡標籤（〔…立／增訂／定〕）刪除；正反例與實證留事件、刪日期；查證錨點留出處與版本號、刪日期；只剩歷史的子句刪除。 |
 | 2026-11-24 | 專案權威檔路徑不再寫死 `docs/front-end/rules/`：只寫檔名 `project-facts.md`／`review-checklist.md`，位置規則見 `MAINTENANCE_AND_LETTER.md` §一-2。 |
 | 2026-11-30 | 保鮮掃描修正：§2 Python 條的機器狀態改成「系統內建的 `python3`」（原寫的 brew python 已不在）。 |
+| 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
