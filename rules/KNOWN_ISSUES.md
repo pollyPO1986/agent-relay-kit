@@ -86,7 +86,7 @@
 - **個人層 skill 會蓋掉專案層的同名 skill（官方 `code.claude.com/docs/en/skills`）**
   - 官方原文：「Enterprise over personal, and personal over project. With `deploy` in both `~/.claude/skills/` and the project's `.claude/skills/`, `/deploy` runs the personal one.」
   - **踩坑情境**：把團隊專案裡的 skill 複製到個人層改成通用版，卻沿用同一個名字。之後在那個專案打 `/<名>`，跑的是個人層的通用版，和同事用的專案版規則不同，而且不會有任何提示。專案層那份是否還會出現在 `/` 選單，文件沒寫。
-  - **做法**：個人層的通用版一律取不同名字。實例：某專案的專案層已有同功能的開單 skill，個人層通用版因此另取名 `issue-tickets`。新增個人 skill 前，先 `ls ~/.claude/skills/` 和各專案的 `.claude/skills/` 比對名稱。
+  - **做法**：個人層的通用版一律取不同名字。實例（示意）：專案層已有 `deploy`，個人層的通用版就另取名 `my-deploy`，避免蓋掉專案層那支。新增個人 skill 前，先 `ls ~/.claude/skills/` 和各專案的 `.claude/skills/` 比對名稱。
   - plugin 提供的 skill 有 `/plugin-name:skill-name` 命名空間，和個人層、專案層同名時兩者並存，不受這條影響。
   - **相關做法：個人通用 skill 不該出現在某個專案時**（例：專案已有團隊版開單 skill，不想讓個人通用版介入），在那個專案的個人 settings（`.claude/settings.local.json`，有個人層母本的話改母本）加 `"skillOverrides": { "<skill 名>": "off" }`。官方 settings 文件：off＝「Claude doesn't see the skill and /name is hidden from autocomplete」；適用個人層和專案層的 skill，不適用 plugin skill。實測（`claude -p "/context"` 看 Skills 段）只影響該專案，其他專案照常看得到；這一點官方文件沒寫。不用改 skill 本身或佈署方式。
 
@@ -147,10 +147,10 @@
 | 2026-11-10 | §1 新增「settings 明文機密」條（資安提案 H 段拍板）：機制（官方 permissions 文件查證）、外洩路徑、自動／手動偵測（`hooks/secret-scan-session.sh`、`--all`）、處置三步、為何不用 SessionEnd／Stop／ConfigChange（官方 hooks 文件查證＋實測全家目錄掃描 2.8 秒）。 |
 | 2026-11-13 | §1 新增「hook command 不要寫死 claude-workflow 的絕對路徑」條（家機實測失效；使用者單次授權改 bootstrap＋live settings，改用 `~/.claude/workflow-hooks` 入口）。 |
 | 2026-11-19 | §6 新增「`.claude/rules/` 底下的檔預設開場全部載入」條，並在 AGENTS.md 條的「正確做法②」加註要靠 `claudeMdExcludes` 才成立。緣起：家機 external imports 對話框列出 rules 檔，查官方文件後在作者的專案實測 rules 14 檔共 79.2k 常駐；使用者選方案 A（`claudeMdExcludes` 排除），實測降到 5 檔 32.4k。 |
-| 2026-11-19 | §5 新增「個人層 skill 會蓋掉專案層的同名 skill」條（官方 skills 文件查證）。緣起：從作者專案的開單 skill 複製通用版時查證，通用版因此改名 `issue-tickets`。 |
+| 2026-11-19 | §5 新增「個人層 skill 會蓋掉專案層的同名 skill」條（官方 skills 文件查證）。緣起：從作者專案的某支 skill 複製通用版時查證，通用版因此另取名（示意：`deploy` → `my-deploy`）。 |
 | 2026-11-20 | §1 新增「使用者層頂層 `effortLevel` 對 Opus 5.5 無效」條（官方 settings-reference 查證）。緣起：公開化 checklist 長期資訊搬家，原本只記在 checklist。 |
 | 2026-11-20 | §3 新增「刪掉或改名 agent 後 `~/.claude/agents/` 留死 symlink」條＋查法（`find` 指令以假死連結驗證過）。緣起：同上，原本只記在 checklist I-3。 |
-| 2026-11-20 | §5「個人層 skill 會蓋掉專案層同名 skill」補「用 `skillOverrides` 在單一專案隱藏個人 skill」做法（官方 settings 文件＋實測只影響該專案）；§3 新增「`/skills` 選單可能把 symlink 的 settings.local.json 換成真檔」（未驗證）。緣起：`issue-tickets` 在作者的專案隔離。 |
+| 2026-11-20 | §5「個人層 skill 會蓋掉專案層同名 skill」補「用 `skillOverrides` 在單一專案隱藏個人 skill」做法（官方 settings 文件＋實測只影響該專案）；§3 新增「`/skills` 選單可能把 symlink 的 settings.local.json 換成真檔」（未驗證）。緣起：作者的某支個人 skill 需要在單一專案隱藏。 |
 | 2026-11-20 | §3「claude-workflow 不要開 worktree」條刪掉「直接在 main 上修改」，改成「主 checkout 切分支沒問題、但切出期間就是線上內容」，分流判準指向 repo `CLAUDE.md`。緣起：使用者發現 11-18 起都直接 commit 到 master，原句把「禁 worktree」寫成了「禁分支」。 |
 | 2026-11-24 | §5 的 4 條 skilld 踩坑（nitropack 知識庫污染、`.skilld/` 版控邊界、`skilld list` 遮蔽、`skilld search` 不可用）移出核心，改住使用該工具的專案個人層；標題改「skills 相關」。其中通用的一句「`grep -r` 預設不跟隨 symlink」抽成 §4 新條。`rules/archive/` 刪除（git 歷史留底），§6 載入條的「含 `archive/`」一併拿掉。 |
 | 2026-11-24 | 公開化去識別化：作者專案名稱與內部專名（租戶代碼、後端函式與檔名、筆記檔名）改成泛稱或刪掉實例子句，事件與規則本體不變；改寫到的句子一併拿掉內文日期。 |
@@ -163,3 +163,4 @@
 | 2026-12-04 | §3 死連結條：bootstrap 改成重跑時在結尾列出指向本 repo 或母本目錄的死連結（只列不刪），範圍從 agents 擴到 skills。 |
 | 2026-12-07 | 公開化去識別：作者專案的真實代號、檔名、路徑換成虛構或泛稱，外部 commit 編號改佔位，職場稱謂改中性說法（原則與正反例不變）。 |
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
+| 2026-12-07 | §5「個人層 skill 會蓋掉專案層同名 skill」的實例改用示意名稱 `deploy`／`my-deploy`（沿用同條官方原文的例子；原本的真實 skill 名尚未公開）；變更紀錄兩列同步（公開前一次性例外）。 |
