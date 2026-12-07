@@ -49,7 +49,7 @@ agent-relay-kit/
 │   ├── CODE_REVIEW.md              ← /code-review 時機表＋審查兩層制
 │   ├── TESTING.md                  ← 驗收條件先行＋驗證手段箱（有無測試框架皆可執行）
 │   ├── MODEL_DISPATCH.md           ← 派 subagent/選型號 effort/升降級/驗證不自驗
-│   ├── DELEGATION_TEMPLATES.md     ← 一次性派工模板（搜尋/實作/重構/移植/研究/驗收；固定角色改用 agents/）＋跨 session 派工
+│   ├── DELEGATION_TEMPLATES.md     ← 一次性派工模板（搜尋/實作/重構/研究/驗收；固定角色改用 agents/）＋跨 session 派工
 │   ├── NOTES_ARCHITECTURE.md       ← 外部筆記契約與不變式（制度對筆記的八項需求；具體結構由筆記 profile skill 回答）
 │   ├── SESSION_LOOP.md             ← 一個 session 的完整迴圈（/ko→工作中→收尾→milestone 收尾）＋筆記候選「觸發→目的地」對照表
 │   ├── JUDGMENT_RUBRICS.md         ← 升級/完成/該問/換路/品質底線 判準＋正反例
