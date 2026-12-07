@@ -23,12 +23,12 @@
 | --- | --- | --- |
 | 定案 | 本次確定下來的決策或判準 | 「API 信封欄位統一 snake_case」 |
 | 踩坑 | 踩到的工具／框架／流程限制與繞法 | 「headless Chrome `--window-size=390,844` 實際在 500 寬渲染，量窄寬度改用 CDP 設 viewport」 |
-| 狀態變更 | 哪個待辦項從什麼狀態變成什麼，附證據（commit／檔案:行號／測試結果） | 「H-S1 第 3 項：進行中 → 完成（commit abc123）」 |
+| 狀態變更 | 哪個待辦項從什麼狀態變成什麼，附證據（commit／檔案:行號／測試結果） | 「`<待辦項編號>`：進行中 → 完成（commit abc123）」 |
 | 新待辦 | 做的過程中冒出來、本次不做的事 | 「header 缺 a11y 標籤」 |
 
 指揮官讀完候選段，依 `SESSION_LOOP.md` §4「觸發→目的地」對照表決定寫去哪；候選≠自動落帳，指揮官可以不採、但要在回覆裡講「不採＋原因」。
 
-- ✅ 正例：subagent 實作完回報末段「筆記候選：定案＝無；踩坑＝headless Chrome 窄寬度截圖會假裁切…；狀態變更＝H-S1 第 3 項完成（commit abc123）；新待辦＝header 缺 a11y 標籤」→ 指揮官把狀態寫 sprint 檔、新待辦寫 product backlog、踩坑查 troubleshooting 已有就不重寫。
+- ✅ 正例：subagent 實作完回報末段「筆記候選：定案＝無；踩坑＝headless Chrome 窄寬度截圖會假裁切…；狀態變更＝`<待辦項編號>` 完成（commit abc123）；新待辦＝header 缺 a11y 標籤」→ 指揮官把狀態寫 sprint 檔、新待辦寫 product backlog、踩坑查 troubleshooting 已有就不重寫。
 - ❌ 反例：subagent 收尾「順手」把 `PRODUCT_BACKLOG_TODO.md` 的該項改成 ✅，回報沒提——指揮官不知情，sprint 檔仍寫進行中，同一項兩檔兩種狀態＝狀態雙源，下一個 `/ko` 讀到哪份算哪份。
 
 ## 2. 型號與 effort 選擇
@@ -157,3 +157,4 @@ subagent 只回：**結論＋佐證（檔案:行號）＋未解事項**。長產
 | 2026-11-30 | 保鮮掃描修正：§2 改成「effort 可以在派工時逐次指定」（Agent 工具有 `effort` 參數，Claude Code v2.1.292 以上），型號與 effort 的解析順序照官方 sub-agents 文件重寫，刪掉查不到依據的「只有 Workflow 的 `agent()` 有 effort」；§3-1 硬核模組升級改成在派工參數帶 `fable`＋`high`、不改定義檔，手動改定義檔降為舊版的退路，配套紀律由三條併成兩條。 |
 | 2026-11-30 | 保鮮掃描修正：§3-1 code-reviewer 列拿掉找不到出處的「checklist E 節」，改指本檔 §6。 |
 | 2026-12-03 | 改名：repo 名 `claude-workflow` → `agent-relay-kit`（內文全改；變更紀錄表保留舊名，那是歷史）。 |
+| 2026-12-07 | 公開化去識別：作者專案的真實代號、檔名、路徑換成虛構或泛稱，外部 commit 編號改佔位，「主管」「公司」改中性說法（原則與正反例不變）。 |

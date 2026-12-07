@@ -20,8 +20,8 @@
 - **改 `~/.claude/settings.json`
   會觸發 harness 的自我修改防護**，模型需要使用者當次明確授權才能改（實測被擋）。這是特性不是 bug——備份後授權即可。
 - **hooks 內寫死的檔案路徑不在任何同步掃描範圍，改名即靜默失效（踩坑）**：筆記主檔改名
-  `INDEX_SSR_REBUILD_NOTES.md`→`INDEX.md`，同步掃描只掃筆記目錄，settings 的 PostToolUse 壓縮提醒 hook 監看舊路徑、死了一天才被發現（還是改 permissions 時順帶看到的）。**預防**：重命名「被制度／筆記引用的檔案」時，grep 範圍＝該專案主 repo＋`~/.claude/settings.json`＋agent-relay-kit 全 repo＋**該專案外部筆記目錄**，缺一即殘留。二犯實證：主 repo 檔名改制的同步 grep 沒含外部筆記，現役筆記（checklist／INDEX 速查／decisions）殘留舊 kebab 檔名 10+ 處，弱模型照抄
-  `verify-pagedata-drift.ts`
+  （舊筆記主檔→`INDEX.md`），同步掃描只掃筆記目錄，settings 的 PostToolUse 壓縮提醒 hook 監看舊路徑、死了一天才被發現（還是改 permissions 時順帶看到的）。**預防**：重命名「被制度／筆記引用的檔案」時，grep 範圍＝該專案主 repo＋`~/.claude/settings.json`＋agent-relay-kit 全 repo＋**該專案外部筆記目錄**，缺一即殘留。二犯實證：主 repo 檔名改制的同步 grep 沒含外部筆記，現役筆記（checklist／INDEX 速查／decisions）殘留舊 kebab 檔名 10+ 處，弱模型照抄
+  資料一致性檢查腳本
   類指令必 file-not-found（已同步；歷史紀錄依筆記 README 慣例不回寫）。
 - **hook command 不要寫死 agent-relay-kit 的絕對路徑（踩坑）**：`user-settings-fragment.json` 原本寫
   本機絕對路徑（`<家目錄>/<本 repo 路徑>/hooks/…`），另一台機器（repo 在不同路徑）合併時沒改，每則訊息跳
@@ -54,7 +54,7 @@
   Notification hook `afplay`（官方支援、與內建通知並行；注意這與上條 osascript 失敗案不同——afplay 不經 osascript）。
 - 若通知沒反應：檢查 macOS 系統通知權限（給目前用的終端機 App）、專注模式（勿擾）；iTerm2 另查 Settings → Profiles → Terminal
   →「Notification Center Alerts」＋「Send escape sequence-generated alerts」；tmux 內要開 `allow-passthrough`。
-  - ⚠️ **專注模式要實際打開系統設定查證，不能靠使用者自述**（實例：Ghostty＋iTerm2 通知全滅、OSC 9 直測也不彈，排查一整輪後 root cause＝公司桌電**預設常駐開啟**專注模式、使用者不自知）。解法不必關閉專注模式——到該專注模式的「允許的 App」把終端機 App 加入白名單即可。排查順序教訓：專注模式是最便宜的檢查點，應最先實查、再往 app／設定層挖。
+  - ⚠️ **專注模式要實際打開系統設定查證，不能靠使用者自述**（實例：Ghostty＋iTerm2 通知全滅、OSC 9 直測也不彈，排查一整輪後 root cause＝工作用電腦**預設常駐開啟**專注模式、使用者不自知）。解法不必關閉專注模式——到該專注模式的「允許的 App」把終端機 App 加入白名單即可。排查順序教訓：專注模式是最便宜的檢查點，應最先實查、再往 app／設定層挖。
 
 ## 3. Symlink 佈署相關
 
@@ -132,8 +132,8 @@
 - **rebase／squash 後 commit SHA 失效，文件裡拿 SHA 當證據的引用會變成「遠端查不到」。** 整套「狀態變更附 commit」的證據鏈（筆記候選、差異清單 `since` 欄、分析快照錨點）都依賴 SHA，但使用者推遠端前常 rebase，舊 SHA 只留在本地 reflog。
   - **預防①（引用前驗）**：文件要引用 SHA 當證據時先 `git branch -r --contains <sha>`，有輸出＝遠端查得到；沒輸出就換成遠端對應 commit 的 SHA（`git log origin/<分支> --oneline --grep=<commit 標題>` 找），補一顆小 commit（經使用者同意）。對齊 worktree 到主線時（尤其發現本地 commit 與主線**內容相同但編號不同**）順手 grep 文件裡所有 SHA 欄位。
   - **預防②（快照錨定）**：分析／考古類筆記在檔頭寫明「錨定 commit `<sha>`」；下一個 session 若 HEAD 已離開錨點，先 `git diff <錨點>..HEAD -- <已挖區域路徑>`，非空就先更新快照再引用，不直接拿舊結論當現況。
-  - 事件 A：差異清單的 `since` 欄填 `ae0f0bf`，使用者 rebase 推遠端後變成 `c53d22d`，舊 SHA 遠端查不到；使用者選擇「自己 rebase 後由 Claude 補」而不改填法——所以引用前驗是常態動作，不是例外。
-  - 事件 B（舊系統 repo 考古）：進度快照錨定 `f4073e3`，寫明「HEAD 離開錨點先檢查新 commit 是否碰到已挖區域再引用」；這是預防②的原型。
+  - 事件 A：差異清單的 `since` 欄填 `<舊 commit>`，使用者 rebase 推遠端後變成 `<新 commit>`，舊 SHA 遠端查不到；使用者選擇「自己 rebase 後由 Claude 補」而不改填法——所以引用前驗是常態動作，不是例外。
+  - 事件 B（舊系統 repo 考古）：進度快照錨定 `<commit>`，寫明「HEAD 離開錨點先檢查新 commit 是否碰到已挖區域再引用」；這是預防②的原型。
 
 ## 變更紀錄
 
@@ -142,7 +142,7 @@
 | 2026-07-21 | §5 nitropack 條目由母條＋9 則逐日追記（流水帳）收斂為單筆最終結論（問題來源／問題說明／最後解決方式／注意事項／後續做法，使用者指示）；逐日原文整份移 `rules/archive/nitropack-skilld-v3-pollution.md` 留底。 |
 | 2026-07-22 | §2 通知方案改制（使用者拍板方案 1、單次授權改 settings）：移除 `preferredNotifChannel: iterm2_with_bell` 硬指定 → 走內建自動偵測（Ghostty/Kitty/iTerm2 原生桌面通知；緣起＝主力終端機換 Ghostty；官方 terminal-config 文件查證）。連動同步：live settings（備份 `settings.json.bak-20260722`）＋`user-settings-fragment.json` 鏡像＋COLLABORATION_PROTOCOLS §1＋README 三處。 |
 | 2026-08-14 | 新增 §6「制度檔載入」＝AGENTS.md 不被載入的實測定性（三案 sentinel 測試；緣起：使用者問「規範能否拆一半到 AGENTS.md 並存」，查證後推翻網路文章說法，也更正了本 session 稍早依 binary 字串所做的錯誤推斷）。原 §6 驗證心法順延為 §7（該節無外部引用，確認過再改號）。 |
-| 2026-07-27 | §2 排查條目追加專注模式子彈點（緣起：Ghostty 通知不彈排查事件——設定面全對、root cause＝公司桌電預設專注模式；解法＝「允許的 App」白名單、免關專注模式）。 |
+| 2026-07-27 | §2 排查條目追加專注模式子彈點（緣起：Ghostty 通知不彈排查事件——設定面全對、root cause＝工作用電腦預設專注模式；解法＝「允許的 App」白名單、免關專注模式）。 |
 | 2026-11-09 | 新增 §8「git 相關」（memory 稽核落地）：rebase／squash 後 SHA 失效——引用前 `git branch -r --contains <sha>` 驗遠端、分析快照錨定 commit 並在 HEAD 離開後先 `git diff <錨點>..HEAD -- <已挖區域>`；附 A（2026-10-14 差異清單 `since`）、B（2026-07-16 考古快照）兩事件。放 §7 之後不順延，因 §6 內文引用 §7 節號。 |
 | 2026-11-10 | §1 新增「settings 明文機密」條（資安提案 H 段拍板）：機制（官方 permissions 文件查證）、外洩路徑、自動／手動偵測（`hooks/secret-scan-session.sh`、`--all`）、處置三步、為何不用 SessionEnd／Stop／ConfigChange（官方 hooks 文件查證＋實測全家目錄掃描 2.8 秒）。 |
 | 2026-11-13 | §1 新增「hook command 不要寫死 claude-workflow 的絕對路徑」條（家機實測失效；使用者單次授權改 bootstrap＋live settings，改用 `~/.claude/workflow-hooks` 入口）。 |
@@ -161,3 +161,4 @@
 | 2026-12-04 | §3「`/skills` 選單可能把 symlink 換成真檔」（未驗證）改寫成「Claude Code 拒絕經過 symlink 寫專案的 settings 檔」：在 Claude Code 2.1.332 安裝檔的程式碼查到 `localSettings`／`projectSettings` 寫入不允許經過 symlink（`O_NOFOLLOW`＋`SymlinkWriteRefusedError`），是拒寫、不是換成真檔；補症狀、改母本的做法、重驗查法。§1「settings 明文機密」條加指標。緣起：使用者在 symlink 佈署的專案選「以後都允許」時存檔失敗。 |
 | 2026-12-04 | 制度檔佈署位置搬家：§6「`.claude/rules/` 開場全部載入」條改寫——`claudeMdExcludes` 做法淘汰（會佔走專案自己的 `.claude/rules`，bootstrap 還會把專案真資料夾備份掉），改佈署到使用者層 `~/.claude/agent-relay-rules`；補 Read 允許規則實測（經 symlink 讀檔時連結與目標路徑都要允許，目標用 `//**/agent-relay-kit/…` 萬用字元）與複驗法。§1 hook 入口改名 `~/.claude/agent-relay-hooks`；§6 AGENTS.md 條「正確做法②」同步。緣起：技術審查發現 bootstrap 會覆蓋專案自有的 `.claude/rules/`。 |
 | 2026-12-04 | §3 死連結條：bootstrap 改成重跑時在結尾列出指向本 repo 或母本目錄的死連結（只列不刪），範圍從 agents 擴到 skills。 |
+| 2026-12-07 | 公開化去識別：作者專案的真實代號、檔名、路徑換成虛構或泛稱，外部 commit 編號改佔位，「主管」「公司」改中性說法（原則與正反例不變）。 |

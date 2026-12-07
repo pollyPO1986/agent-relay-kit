@@ -50,9 +50,9 @@ description: 筆記 profile：完整結構——一議題一檔、改狀態不�
 | --- | --- | --- |
 | Phase | `phase-<n>-<主題>` | `phase-1-ssr-rebuild` |
 | Milestone | 字母軸（A、B、C…），不回收 | milestone F |
-| Sprint | `<milestone字母>-S<n>`，事件驅動、非硬 timebox | `H-S1` |
+| Sprint | `<milestone字母>-S<n>`，事件驅動、非硬 timebox | `A-S2`（示意：milestone A 的第 2 個 sprint） |
 | 議題檔 | `topics/<UPPER_SNAKE>.md`，**不帶日期**（日期在檔頭） | `topics/CART_STATE_SOURCE.md` |
-| 收批檔 | `history/<sprint-id 或 milestone>-<kebab-slug>.md` | `history/H-S1-header-a11y.md` |
+| 收批檔 | `history/<sprint-id 或 milestone>-<kebab-slug>.md` | `history/A-S2-header-a11y.md`（示意） |
 
 ## 骨架範本（`/setup` 建完 `HANDOFF.md` 後照做；一次 session 完成）
 
@@ -74,7 +74,7 @@ description: 筆記 profile：完整結構——一議題一檔、改狀態不�
 
 2. **`INDEX.md`**：兩段。①roadmap：先向使用者提案 Phase>Milestone 初版，拍板後畫 mermaid ②現況：段頂原樣抄入下方重生配方，內容先寫「（待第一次重生）」。
    **現況重生配方（原樣抄進現況段段頂）**：
-   > 本段＝point-in-time 快照，平時不維護；只在 milestone 收尾或主管回報前「重生」。
+   > 本段＝point-in-time 快照，平時不維護；只在 milestone 收尾或對外回報前「重生」。
    > 重生步驟：① 讀 `PRODUCT_BACKLOG_TODO.md` 全檔（含變更紀錄中晚於本段日期的列）＋`topics/` 內 `decided` 晚於該日期的檔、`history/` 內晚於該日期的檔；
    > ② 依本段既有小節結構重寫，每個宣稱附證據（commit hash 或檔案:行號），不確定的標「待查」、不腦補；
    > ③ 標題日期改為重生當日；④ 只動本段、不動本檔其他段。
@@ -142,3 +142,4 @@ reason:                   # superseded／abandoned 時寫一行原因
 | 2026-11-12 | 新建（C-0-4 profile 批）：依 2026-11-04 grill 定案的 notes-topics 設計寫成 profile。尚無專案實際使用，第一個驗證專案＝astro（C-0-4 順序 ②）。 |
 | 2026-11-24 | 內文日期瘦身（CODING_STYLE §6-1）：修改足跡標籤（〔…立／增訂／定〕）刪除；正反例與實證留事件、刪日期；查證錨點留出處與版本號、刪日期；只剩歷史的子句刪除。 |
 | 2026-12-03 | 改名：repo 名 `claude-workflow` → `agent-relay-kit`（內文全改；變更紀錄表保留舊名，那是歷史）。 |
+| 2026-12-07 | 公開化去識別：作者專案的真實代號、檔名、路徑換成虛構或泛稱，外部 commit 編號改佔位，「主管」「公司」改中性說法（原則與正反例不變）。 |
