@@ -22,13 +22,14 @@ The three things at the core of this system:
 
 - **Check in before starting**: in a new session, `/ko` makes the model read the handoff file `HANDOFF.md` and the required files, report a check-in table, then stop and wait for instructions. Skimming the headings and saying "done reading" does not pass
 - **Three tiers for rule changes**: 🟢 change freely / 🟡 propose first / 🔴 hands off. The tiers set who may edit a rule file and what has to happen before the edit
-- **Rubrics with real positive and negative examples**: every rubric comes with a positive and a negative example from something that actually happened, so weaker models have a situation to compare against
+- **Rubrics with positive and negative examples**: every rubric comes with a positive and a negative example, most of them rewritten from things that actually happened and the rest marked "illustrative", so weaker models have a situation to compare against
 
 Other features:
 
 - `/setup` onboards a project: it asks for the reply language, the notes structure (profile), and the notes location, then creates the handoff file and the notes skeleton
 - `/audit-workflow` scans the rule files, external notes, and project docs for stale information; it only reports and never edits on its own
-- Hooks require a task card before a new task, scan settings files for plaintext secrets at session start, and block `sed -i` and direct calls to `python`
+- Rubrics for multi-role projects: when a project holds documents written by different roles, they say which documents the model should read on its own and whether what it reads counts (for example, another role's rollout plan is not your schedule); the project's paths go in a "document map" in your personal settings
+- Hooks require a task card before a new task, scan settings files for plaintext secrets at session start, and block `sed -i`, direct calls to `python`, and git force pushes
 - `bootstrap.sh` deploys the system to multiple projects through symlinks, with personal settings kept apart from team settings
 - Known limitations: the rules are written in Traditional Chinese, so the model can follow them but a reader who does not read Chinese cannot review what they tell it to do; hooks, skills, and `CLAUDE.md` auto-loading work only in Claude Code
 
@@ -41,14 +42,15 @@ Other features:
 - Claude Code: `CLAUDE.md`, skills, subagents, hooks, settings
 - Bash: every script is written to run on bash 3.2, the version that ships with macOS
 - jq: hooks use it to parse the JSON that Claude Code passes in
-- Node.js: the doc reference checker `tools/checkDocRefs.mjs` (zero dependencies)
+- Node.js: the doc reference checker and the bilingual README structure check (`tools/`, zero dependencies)
+- GitHub Actions: every pull request runs the doc reference and README structure checks, markdownlint, shellcheck, the hook regression tests, and a bootstrap smoke test (Linux bash 5 and the macOS built-in bash 3.2); Dependabot updates the Actions versions weekly
 - Markdown: rule files, skills, templates
 
 ## Design Decisions
 
 - **"I read it" has to be checkable**: a model saying "done reading" is an internal state nobody can see, so `/ko` requires it to report each file's last-updated date and three key points, which turns reading into behavior you can check. The cost is one extra step at every kick-off; in return, work never starts with the rules unread.
 - **Three tiers for rule changes**: rule files take effect immediately through symlinks, so one bad edit affects the sessions of every project at once. Only changes like adding an example or fixing a typo can be made freely; changing a rubric needs a diff proposal first; the deploy script and the hooks structure need the user's explicit authorization.
-- **Rubrics with real positive and negative examples**: weaker models cannot act on an abstract line like "keep quality high". Every rubric comes with a positive and a negative example from something that actually happened, so the model has a situation to compare against.
+- **Rubrics with positive and negative examples**: weaker models cannot act on an abstract line like "keep quality high". Every rubric comes with a positive and a negative example, most of them rewritten from things that actually happened (with project details replaced by generic wording), so the model has a situation to compare against.
 - **Personal settings do not live in this repo**: one system has to serve many projects, and personal preferences should not go into a team's version control. So personal settings sit in a separate directory and `bootstrap.sh` deploys them by symlink; without such a directory, the templates in `templates/` are copied instead.
 - **Not packaged as a Claude Code plugin**: a plugin cannot deploy `rules/` or the `@import` of personal settings, and it would put every slash command under a namespace and so rename it. The core therefore stays deployed by `bootstrap.sh`.
 
@@ -56,9 +58,10 @@ Other features:
 
 ### Requirements
 
-- macOS (the scripts are written to run on the built-in bash 3.2)
+- macOS (the author's environment; the scripts are written to run on the built-in bash 3.2). Linux works too: CI runs the same bootstrap smoke test on Linux (bash 5)
 - Claude Code (install it by following the official instructions)
 - git, jq
+- Node.js (optional): only the doc-checking tools in `tools/` need it; everyday use does not
 
 ### Installation
 
@@ -88,9 +91,11 @@ rules/                       Cross-project collaboration rules (protocols, rubri
 skills/                      Slash commands: /ko, /setup, /audit-workflow, and the notes structures notes-lite and notes-topics
 agents/                      Custom subagent (code-reviewer: checks a diff item by item against the project's review checklist)
 hooks/                       Claude Code hook scripts (task card, handoff snapshot, secret scan, command guard)
-templates/                   Templates for personal settings and the handoff file HANDOFF.md
+templates/                   Templates for personal settings (including the document map) and the handoff file HANDOFF.md
 tools/                       Doc reference checker, bilingual README structure check, and monthly usage review
-docs/                        Setup guide, design notes, Claude Code mechanics, and a portability guide
+docs/                        Setup guide, design notes, Claude Code mechanics, a portability guide, and release rules
+tests/                       Regression tests for the hook command guard and the bootstrap smoke test
+.github/                     CI settings, Dependabot, issue form
 bootstrap.sh                 Deploy script
 user-settings-fragment.json  Settings fragment to merge into the user-level settings.json
 ```
@@ -103,6 +108,8 @@ The documents below are written in Traditional Chinese.
 - [Design and terms (docs/CONCEPTS.md)](docs/CONCEPTS.md): positioning, file structure, core terms, key points of the current workflow, custom notes profiles, portability
 - [Claude Code mechanics (docs/CLAUDE_CODE_MECHANICS.md)](docs/CLAUDE_CODE_MECHANICS.md): when `CLAUDE.md`, skills, subagents, and hooks each load, and how much context they take
 - [Rule maintenance (rules/MAINTENANCE_AND_LETTER.md)](rules/MAINTENANCE_AND_LETTER.md): what can be changed freely, what needs a proposal first, and where lessons get written back
+- [Release rules (docs/RELEASING.md)](docs/RELEASING.md): how version numbers are chosen and how releases are cut (for the maintainer); to upgrade, read the "Upgrade notes" in the GitHub Release description, and to stay on one version see the "釘住版本" (pinning a version) section of the setup guide
+- [Portability guide (docs/PORTABILITY_PLAYBOOK.md)](docs/PORTABILITY_PLAYBOOK.md): to move to another AI tool (AGENTS.md-based tools, Gemini CLI, Cursor…), first mark the passages tied to Claude Code, then rewrite them one by one
 
 ## Contributing
 

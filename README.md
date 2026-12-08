@@ -20,13 +20,14 @@
 
 - **開工先核銷**：開新 session 時用 `/ko` 實讀換窗檔 `HANDOFF.md` 與必讀檔，回報核銷表後停下等指示，模型不能只看標題就說讀完了
 - **規則異動分三級**：依 🟢 可自行改／🟡 先提案／🔴 不碰，規範誰能改制度檔、改之前要做什麼
-- **判準附真實事件正反例**：每條判準都附實際發生過的正例與反例，讓較弱的模型也有可比對的情境
+- **判準附正反例**：每條判準都附正例與反例，多數改寫自實際使用時發生的事件，其餘標「示意」，讓較弱的模型也有可比對的情境
 
 其他功能：
 
 - 用 `/setup` 接入專案：問回覆語言、筆記結構（profile）、筆記位置，建好換窗檔與筆記骨架
 - 用 `/audit-workflow` 掃描制度檔、外部筆記、專案文件裡的過期資訊，只回報、不自行修改
-- 用 hooks 在新任務前要求先交需求卡、開場掃描設定檔裡的明文機密、擋下 `sed -i` 與直接呼叫 `python`
+- 多人協作專案的文件判準：專案裡有不同角色的文件時，規定模型主動讀哪些、讀到的算不算數（例：別的角色的分批表不能當自己的排程）；專案路徑寫在個人設定的「文件地圖」
+- 用 hooks 在新任務前要求先交需求卡、開場掃描設定檔裡的明文機密、擋下 `sed -i`、直接呼叫 `python` 與 git force push
 - 用 `bootstrap.sh` 以 symlink（符號連結）把制度佈署到多個專案，個人設定與團隊設定分開
 - 已知限制：規則內文以繁體中文撰寫；hooks、skills、`CLAUDE.md` 自動載入等機制只在 Claude Code 生效
 
@@ -39,14 +40,15 @@
 - Claude Code：`CLAUDE.md`、skills、subagents、hooks、settings
 - Bash：所有腳本以 macOS 內建的 bash 3.2 相容寫法撰寫
 - jq：hooks 解析 Claude Code 傳入的 JSON
-- Node.js：文件引用檢查工具 `tools/checkDocRefs.mjs`（零依賴）
+- Node.js：文件引用檢查與兩語系 README 結構比對（`tools/`，零依賴）
+- GitHub Actions：每個 PR 自動跑文件引用與 README 結構檢查、markdownlint、shellcheck、hooks 回歸測試，以及 bootstrap 冒煙測試（Linux bash 5＋macOS 內建 bash 3.2）；Dependabot 每週更新 Actions 版本
 - Markdown：制度檔、skill、範本
 
 ## 為什麼這樣做
 
 - **「讀過了」要能核銷**：模型說「讀完了」是看不到的內部狀態，所以 `/ko` 規定回報每個檔的更新日期與三個要點，把它變成可檢查的行為。代價是每次開工多一步，換來不會在沒讀規範的情況下開工。
 - **規則異動分三級**：制度檔透過 symlink 即時生效，改壞一條會同時影響所有專案的 session。所以只有補正反例、修錯字這類可自行改；改判準要先給 diff 提案；佈署腳本與 hooks 結構要使用者明確授權。
-- **判準附真實事件正反例**：「保持高品質」這類抽象句，較弱的模型無法執行。每條判準都附上實際發生過的正例與反例，讓模型有可以比對的情境。
+- **判準附正反例**：「保持高品質」這類抽象句，較弱的模型無法執行。每條判準都附上正例與反例，多數改寫自實際使用時發生的事件（專案情境換成通用說法），讓模型有可以比對的情境。
 - **個人設定不住在這個 repo**：同一套制度要服務多個專案，個人偏好又不該進團隊版控。所以個人設定放在另外的目錄，由 `bootstrap.sh` 以 symlink 佈署；沒有個人設定的人直接從 `templates/` 複製範本。
 - **不打包成 Claude Code plugin**：plugin 無法佈署 `rules/` 與個人設定的 `@import`，而且會讓所有斜線指令加上命名空間而改名，所以核心維持用 `bootstrap.sh` 佈署。
 
@@ -54,9 +56,10 @@
 
 ### 環境需求
 
-- macOS（腳本以內建 bash 3.2 相容撰寫）
+- macOS（作者的使用環境；腳本以內建 bash 3.2 相容撰寫）。Linux 也可以：CI 在 Linux（bash 5）上跑同一套 bootstrap 冒煙測試
 - Claude Code（照官方說明安裝）
 - git、jq
+- Node.js（選用）：只有 `tools/` 的文件檢查工具需要，日常使用不必安裝
 
 ### 安裝步驟
 
@@ -86,9 +89,11 @@ rules/                       跨專案的協作制度（協作協定、判準、
 skills/                      斜線指令：/ko、/setup、/audit-workflow 與筆記結構 notes-lite、notes-topics
 agents/                      自訂 subagent（code-reviewer：用專案的 review checklist 逐項審 diff）
 hooks/                       Claude Code hooks 腳本（需求卡、換窗快照、機密掃描、指令守門）
-templates/                   個人設定與換窗檔 HANDOFF.md 的範本
+templates/                   個人設定（含文件地圖）與換窗檔 HANDOFF.md 的範本
 tools/                       文件引用檢查、兩語系 README 結構比對與每月用量盤點
-docs/                        安裝說明、設計說明、Claude Code 機制與可攜性指南
+docs/                        安裝說明、設計說明、Claude Code 機制、可攜性指南與發版規則
+tests/                       hooks 指令守門的回歸測試與 bootstrap 冒煙測試
+.github/                     CI 設定、Dependabot、Issue 表單
 bootstrap.sh                 佈署腳本
 user-settings-fragment.json  要合併進使用者層 settings.json 的設定片段
 ```
@@ -99,6 +104,8 @@ user-settings-fragment.json  要合併進使用者層 settings.json 的設定片
 - [設計與名詞說明（docs/CONCEPTS.md）](docs/CONCEPTS.md)：定位、檔案結構、核心名詞、現行流程重點、自訂筆記 profile、可攜性
 - [Claude Code 機制說明（docs/CLAUDE_CODE_MECHANICS.md）](docs/CLAUDE_CODE_MECHANICS.md)：CLAUDE.md、skill、subagent、hook 各自何時載入、佔多少 context
 - [制度維護規則（rules/MAINTENANCE_AND_LETTER.md）](rules/MAINTENANCE_AND_LETTER.md)：哪些可以自行改、哪些要先提案、教訓寫回哪裡
+- [發版規則（docs/RELEASING.md）](docs/RELEASING.md)：版號怎麼定、怎麼發版（給維護者）；使用者升級時看 GitHub Release 說明裡的「升級須知」，要固定某個版本見安裝說明的「釘住版本」
+- [可攜性指南（docs/PORTABILITY_PLAYBOOK.md）](docs/PORTABILITY_PLAYBOOK.md)：要搬到其他 AI 工具（AGENTS.md 系、Gemini CLI、Cursor…）時，先標出綁定 Claude Code 的段落，再照標記逐一改寫
 
 ## 貢獻方式
 
