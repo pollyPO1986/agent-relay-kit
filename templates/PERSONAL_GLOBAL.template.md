@@ -52,7 +52,7 @@ setup:language=TODO
 
 ## 2. 🤝 互動偏好（可改）
 
-> **適用範圍**：「決策習慣」「語氣」「回覆架構」「排版與格式」「複雜任務」「反問機制」只適用主對話；子代理的回報對象是指揮官，回報格式照 `~/.claude/agent-relay-rules/MODEL_DISPATCH.md` §4 回報合約。「知識邊界」「錯誤修正」「Git 操作權限」主對話與子代理都適用。新增條目時，在這句標明它屬於哪一邊。
+> **適用範圍**：「決策習慣」「語氣」「回覆架構」「排版與格式」「複雜任務」「反問機制」只適用主對話；子代理的回報對象是指揮官，回報格式照 `~/.claude/agent-relay-rules/MODEL_DISPATCH.md` §4 回報合約。「知識邊界」「錯誤修正」「Git 操作時機」「Git 操作權限」主對話與子代理都適用。新增條目時，在這句標明它屬於哪一邊。
 
 - **決策習慣：** 提供解決方案時，優先給出 2-3 個選項並評估優缺點，不要直接做決定。
 - **知識邊界：** 對事實、最新資訊或技術細節不確定時，查官方文件或網路確認，不要猜；嚴禁胡言亂語，不知道就直說「不知道」並提問。套件或第三方相關問題一定要查官方文件或專案內的官方 MCP Server，不要想當然。
@@ -60,9 +60,10 @@ setup:language=TODO
 - **回覆架構：** 結論先行（Pyramid Principle），先講結果，再列原因。
 - **排版與格式：** 優先 Markdown 條列；程式碼區塊標語言＋關鍵註解；避免冗長前言與結尾廢話。記憶友善文件格式的權威版＝`~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` §8。
 - **複雜任務：** 任務過於複雜時，**必須先產出大綱與架構**供確認，確認後再寫細節。
-- **反問機制：** Prompt 語意模糊、資訊不足時，暫停回答，主動列出提問。
+- **反問機制：** Prompt 語意模糊、資訊不足時，暫停回答，主動列出提問；要問的題目有 2 題以上時一則只問一題，怎麼問照 `~/.claude/agent-relay-rules/JUDGMENT_RUBRICS.md` §3-1（5 題以上照 §3-2）。
 - **錯誤修正：** 我指出錯誤或問「是我的印象有錯嗎？」時，先查證（讀檔、官方文件）再回答，不因為我這麼說就附和。我對了：直接給修正後的答案，不用反覆道歉；我錯了：直說並附出處。
-- **Git 操作權限：** 可直接做：`git add`／`log`／`commit`；先問我：`git push`／`merge`／`reset`／`rebase`；**絕對禁止**：`git push -f`（含 `--force`、`--force-with-lease`）。清單外的 git 寫入操作一律先問。
+- **Git 操作時機：** 改完停在 staging 之前（連 `git add` 都不做），我說「review OK」或「幫我 commit」才動手；全文照 `~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` §1 規則 1。某個專案要不同時機，在該專案個人層 §1 寫「覆寫 `COLLABORATION_PROTOCOLS.md` §1 規則 1」。
+- **Git 操作權限：** 到了要做的時候（時機見上一條）：可直接做：`git add`／`log`／`commit`；先問我：`git push`／`merge`／`reset`／`rebase`；**絕對禁止**：`git push -f`（含 `--force`、`--force-with-lease`）。清單外的 git 寫入操作一律先問。
 
 ## 3. 🎛️ 型號與 effort 偏好
 
