@@ -139,14 +139,14 @@ cd ~/projects/agent-relay-kit
 
 （第一個參數＝專案名（有個人層母本目錄時＝它底下的資料夾名），不帶參數會印用法退出；路徑省略時讀該專案 `deploy-target.default`。）它會把制度檔用 symlink 接回專案定位，並建 `~/.claude/CLAUDE.md` 掛上全域個人層。看到一排 `🔗 建立` 或 `✅ 已就位`
 就是成功。這個腳本**可以重複執行**，不會弄壞東西；如果目標位置已有舊檔，會先備份成
-`.bak-<時間>` 再接上。
+`.bak-<時間>` 再接上。例外：`~/.claude/skills/` 底下已經有同名、指向別處而且目標還在的連結（例：別的 skill 庫佈署的同名 skill），不會覆蓋，只印 ⚠️ 提醒；要改用本 repo 的版本，確認那份不再需要後 `rm` 掉該連結再重跑。
 
 跑完後到專案目錄開一個 Claude Code session 打 **`/setup`**：它會確認全域層已填語言、專案層已有筆記路徑（個人層母本已填好的話，`/setup` 只會回報現況、不重問）。
 
 ### 第 4 步：合併使用者層設定
 
 `user-settings-fragment.json` 是要合併進 `~/.claude/settings.json`
-的設定，共三項：`permissions.allow`（讓模型讀 `~/.claude/agent-relay-rules`、`~/.claude/agent-relay-hooks` 底下的檔不跳權限詢問；原因見 `rules/KNOWN_ISSUES.md` §6。repo 資料夾不叫 `agent-relay-kit` 時，`//**/agent-relay-kit/` 那兩條要跟著改）、`permissions.ask`（攔 commit、安裝指令）、各組 hooks（Bash 指令守門、HANDOFF 自動快照／提醒、需求卡注入、開場機密掃描）。完整清單見片段 `_comment`。bootstrap 跑完會檢查 hooks 與 Read 規則有沒有合併，缺了會印 ⚠️。（通知不在片段內——走 Claude Code
+的設定，共三項：`permissions.allow`（讓模型讀 `~/.claude/agent-relay-rules`、`~/.claude/agent-relay-hooks` 底下的檔不跳權限詢問；原因見 `rules/KNOWN_ISSUES.md` §6。repo 資料夾不叫 `agent-relay-kit` 時，`//**/agent-relay-kit/` 那兩條要跟著改）、`permissions.ask`（攔 commit、安裝指令）、各組 hooks（Bash 指令守門、HANDOFF 自動快照／提醒、需求卡注入、開場機密掃描）。完整清單見片段 `_comment`。bootstrap 跑完會逐項比對這三項，列出還沒合併的條目（需要 `jq`；沒有 `jq` 時只粗檢查 hooks 與 Read 規則），全部合併了會印 ✅。（通知不在片段內——走 Claude Code
 內建自動偵測，Ghostty／Kitty／iTerm2 原生桌面通知、免設定；詳 `rules/KNOWN_ISSUES.md` §2。）**這步很重要**——放使用者層才能在所有專案、所有 worktree 生效。最省事的做法：開一個 Claude
 Code session，貼這句——
 

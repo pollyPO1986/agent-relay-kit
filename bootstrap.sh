@@ -35,11 +35,14 @@
 #                                  而且 Claude Code 會在開場整夾載入。舊版建的 <目標>/.claude/rules → 本 repo rules/ 連結會被移除，
 #                                  專案自己的 .claude/rules 真資料夾或指向別處的連結一律不碰）
 #   skills/<名>/                 → ~/.claude/skills/<名>（逐夾連結；如 /ko、/setup、/audit-workflow）
+#                                  同名位置已是指向別處、目標還在的連結（別的 skill 庫佈署的）→ 只警告、不覆蓋
 #   agents/<名>.md               → ~/.claude/agents/<名>.md（逐檔連結；如 code-reviewer）
 #   hooks/                       → ~/.claude/agent-relay-hooks（整夾連結；settings 的 hook command 一律寫
 #                                  "$HOME/.claude/agent-relay-hooks/<腳本>"，repo 放哪台機器、哪個位置都不用改設定。
 #                                  舊入口 ~/.claude/workflow-hooks 在 ~/.claude/settings.json 不再提到它之後才移除）
-#   結尾檢查 ~/.claude/settings.json（只警告、不改檔）：hooks 是否走新入口、Read 允許規則是否已合併。
+#   結尾檢查 ~/.claude/settings.json（只警告、不改檔）：有 jq 時逐項比對 user-settings-fragment.json 的
+#     permissions.allow、permissions.ask、hooks，列出還沒合併的項目；沒有 jq 或 settings 不是合法 JSON 時，
+#     退回只檢查 hooks 是否走新入口、Read 允許規則是否已合併。
 #   結尾列出使用者層（skills／agents／personal／agent-relay-*）指向本 repo 或母本目錄、但目標已不存在的死連結（只列、不刪）。
 # 跑完後：到專案目錄開 Claude Code 打 /setup（首次填語言／筆記 profile／筆記位置）。
 set -euo pipefail
@@ -310,7 +313,14 @@ if [ -d "${REPO_DIR}/skills" ]; then
   for src in "${REPO_DIR}/skills"/*/; do
     [ -d "${src}" ] || continue
     src="${src%/}"
-    link "${HOME}/.claude/skills/$(basename "${src}")" "${src}"
+    dst="${HOME}/.claude/skills/$(basename "${src}")"
+    # 同名位置已是「指向別處、而且目標還在」的連結＝別的 skill 庫佈署的同名 skill：只警告、不備份覆蓋
+    # （覆蓋會讓對方的 skill 靜默消失）。目標已不存在的死連結照 link() 備份後換掉。
+    if [ -L "${dst}" ] && [ -e "${dst}" ] && [ "$(readlink "${dst}")" != "${src}" ]; then
+      echo "⚠️  ${dst} 已指向別處（$(readlink "${dst}")），未覆蓋。要改用本 repo 的版本：確認那份不再需要後 rm 這個連結，再重跑本腳本"
+      continue
+    fi
+    link "${dst}" "${src}"
   done
 fi
 
@@ -389,13 +399,43 @@ fi
 
 # 6) 使用者層 settings 檢查（只警告、不代改）——沒合併片段時 hooks 不會跑、讀規則檔每次都跳權限詢問
 REPO_NAME="$(basename "${REPO_DIR}")"
+FRAGMENT="${REPO_DIR}/user-settings-fragment.json"
 if [ ! -f "${USER_SETTINGS}" ]; then
   echo "⚠️  ${USER_SETTINGS} 不存在：hooks 與 Read 允許規則都還沒生效，照下方第 1 步建立"
 else
-  grep -q 'agent-relay-hooks/' "${USER_SETTINGS}" \
-    || echo "⚠️  ${USER_SETTINGS} 的 hooks 沒有走 \$HOME/.claude/agent-relay-hooks/ 入口：照下方第 1 步合併 hooks"
-  grep -q 'Read(~/.claude/agent-relay-rules/\*\*)' "${USER_SETTINGS}" \
-    || echo "⚠️  ${USER_SETTINGS} 缺少 Read 允許規則：模型每次讀規則檔都會跳權限詢問，照下方第 1 步合併 permissions.allow"
+  if command -v jq >/dev/null 2>&1 && [ -f "${FRAGMENT}" ] && jq -e . "${USER_SETTINGS}" >/dev/null 2>&1; then
+    # 逐項比對片段的三個鍵：permissions.allow／ask 比整條字串；hooks 比「事件＋command」（matcher 不比）。
+    # 片段 allow 裡的 /agent-relay-kit/ 先換成本 repo 實際資料夾名再比（clone 成別的名字時，該合併的是改過的那條）。
+    SETTINGS_MISSING="$(jq -r --arg repo "${REPO_NAME}" --slurpfile frag "${FRAGMENT}" '
+      . as $s | $frag[0] as $f
+      | ( ($f.permissions.allow // [])[] | gsub("/agent-relay-kit/"; "/" + $repo + "/")
+          | select(. as $e | ($s.permissions.allow // []) | any(. == $e) | not)
+          | "   permissions.allow：" + . ),
+        ( ($f.permissions.ask // [])[]
+          | select(. as $e | ($s.permissions.ask // []) | any(. == $e) | not)
+          | "   permissions.ask：" + . ),
+        ( ($f.hooks // {}) | to_entries[] | .key as $ev
+          | .value[]?.hooks[]?.command
+          | select(. as $c | [($s.hooks[$ev] // [])[]?.hooks[]?.command] | any(. == $c) | not)
+          | "   hooks.\($ev)：" + . )
+    ' "${USER_SETTINGS}" 2>/dev/null)" || SETTINGS_MISSING="   （jq 比對失敗，請手動對照 ${FRAGMENT}）"
+    if [ -n "${SETTINGS_MISSING}" ]; then
+      echo "⚠️  ${USER_SETTINGS} 還沒合併 user-settings-fragment.json 的下列項目（照下方第 1 步合併；hooks 沒合併就不會跑，Read 規則沒合併每次讀規則檔都會跳權限詢問）："
+      printf '%s\n' "${SETTINGS_MISSING}"
+    else
+      echo "✅ ${USER_SETTINGS} 已包含 user-settings-fragment.json 的三個鍵（permissions.allow、permissions.ask、hooks）"
+    fi
+  else
+    # 沒有 jq、或 settings 不是合法 JSON：退回只認關鍵字的粗檢查
+    if command -v jq >/dev/null 2>&1 && ! jq -e . "${USER_SETTINGS}" >/dev/null 2>&1; then
+      echo "⚠️  ${USER_SETTINGS} 不是合法 JSON（jq 讀不了）：Claude Code 也可能讀不了，先修好再重跑本腳本"
+    fi
+    grep -q 'agent-relay-hooks/' "${USER_SETTINGS}" \
+      || echo "⚠️  ${USER_SETTINGS} 的 hooks 沒有走 \$HOME/.claude/agent-relay-hooks/ 入口：照下方第 1 步合併 hooks"
+    grep -q 'Read(~/.claude/agent-relay-rules/\*\*)' "${USER_SETTINGS}" \
+      || echo "⚠️  ${USER_SETTINGS} 缺少 Read 允許規則：模型每次讀規則檔都會跳權限詢問，照下方第 1 步合併 permissions.allow"
+  fi
+  echo "ℹ️  上面只比對本 repo 的 user-settings-fragment.json；你若另有其他來源的設定片段（例：個人層母本目錄或其他工具包提供的），要自己核對有沒有合併"
   if [ "${REPO_NAME}" != "agent-relay-kit" ]; then
     echo "⚠️  本 repo 資料夾叫「${REPO_NAME}」不是 agent-relay-kit：片段裡的 Read(//**/agent-relay-kit/…) 兩條要改成 Read(//**/${REPO_NAME}/…)"
   fi

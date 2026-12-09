@@ -172,7 +172,8 @@ boot --no-adopt demo "${C}/proj"
 expect_code 0
 expect_link "${C}/home/.claude/workflow-hooks" "${ROOT}/hooks"
 expect_out "先保留"
-expect_out "沒有走"
+expect_out "還沒合併"
+expect_out 'hooks.PreToolUse："$HOME/.claude/agent-relay-hooks/bash-guard.sh"'
 
 # ───────────────────────────────────────────────────────────── 8. 舊 hooks 入口：settings 已改用新入口 → 收掉；片段合併後無警告
 jq 'del(._comment)' "${ROOT}/user-settings-fragment.json" > "${C}/home/.claude/settings.json"
@@ -180,8 +181,8 @@ boot --no-adopt demo "${C}/proj"
 expect_code 0
 expect_absent "${C}/home/.claude/workflow-hooks"
 expect_out "移除舊入口"
-expect_no_out "沒有走"
-expect_no_out "缺少 Read 允許規則"
+expect_no_out "還沒合併"
+expect_out "已包含 user-settings-fragment.json 的三個鍵"
 
 # ───────────────────────────────────────────────────────────── 9. 相對路徑（母本目錄與目標都相對）→ 轉絕對，連結有效
 new_case relative-paths
@@ -235,6 +236,49 @@ stop_case stop-bad-name prep_none "../x" "${WORK}/stop-bad-name/proj"
 expect_out "不合法"
 stop_case stop-no-target prep_none demo "${WORK}/stop-no-target/nope"
 expect_out "目標專案目錄不存在"
+
+# ───────────────────────────────────────────────────────────── 15. 同名 skill 已指向別處且目標有效 → 只警告、不覆蓋、不備份
+new_case skill-collision
+mkdir -p "${C}/home/.claude/skills" "${C}/elsewhere/ko"
+ln -s "${C}/elsewhere/ko" "${C}/home/.claude/skills/ko"
+boot --no-adopt demo "${C}/proj"
+expect_code 0
+expect_link "${C}/home/.claude/skills/ko" "${C}/elsewhere/ko"
+expect_out "已指向別處"
+if has_match "${C}/home/.claude/skills" 'ko.bak-*'; then bad "指向別處的有效連結不應被備份"; else ok; fi
+expect_link "${C}/home/.claude/skills/setup" "${ROOT}/skills/setup"
+
+# ───────────────────────────────────────────────────────────── 16. 同名 skill 是指向別處的死連結 → 備份後換成本 repo 的連結
+new_case skill-dead-elsewhere
+mkdir -p "${C}/home/.claude/skills"
+ln -s "/nonexistent/ko" "${C}/home/.claude/skills/ko"
+boot --no-adopt demo "${C}/proj"
+expect_code 0
+expect_link "${C}/home/.claude/skills/ko" "${ROOT}/skills/ko"
+expect_no_out "已指向別處"
+if has_match "${C}/home/.claude/skills" 'ko.bak-*'; then ok; else bad "死連結應備份成 ko.bak-*"; fi
+
+# ───────────────────────────────────────────────────────────── 17. settings 只合併了一部分 → 逐項列出缺的、不列已合併的
+new_case settings-partial
+jq 'del(._comment) | .permissions.ask -= ["Bash(gem install *)"] | del(.hooks.PreToolUse)' \
+  "${ROOT}/user-settings-fragment.json" > "${C}/home/.claude/settings.json"
+boot --no-adopt demo "${C}/proj"
+expect_code 0
+expect_out "還沒合併"
+expect_out "permissions.ask：Bash(gem install *)"
+expect_out 'hooks.PreToolUse："$HOME/.claude/agent-relay-hooks/bash-guard.sh"'
+expect_no_out "permissions.allow："
+expect_no_out "hooks.PostCompact："
+expect_no_out "已包含"
+
+# ───────────────────────────────────────────────────────────── 18. settings 不是合法 JSON → 提醒修好，退回關鍵字粗檢查
+new_case settings-invalid-json
+printf '{ not json\n' > "${C}/home/.claude/settings.json"
+boot --no-adopt demo "${C}/proj"
+expect_code 0
+expect_out "不是合法 JSON"
+expect_out "沒有走"
+expect_out "缺少 Read 允許規則"
 
 # ─────────────────────────────────────────────────────────────
 interp="$("${SMOKE_BASH}" -c 'echo "${BASH_VERSION}"' 2>/dev/null)"
