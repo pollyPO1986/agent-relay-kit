@@ -92,7 +92,7 @@ hooks/                       Claude Code hooks 腳本（需求卡、換窗快照
 templates/                   個人設定（含文件地圖）與換窗檔 HANDOFF.md 的範本
 tools/                       文件引用檢查、兩語系 README 結構比對與每月用量盤點
 docs/                        安裝說明、設計說明、Claude Code 機制、可攜性指南與發版規則
-tests/                       hooks 指令守門的回歸測試與 bootstrap 冒煙測試
+tests/                       給維護者用的回歸測試（指令守門、hooks、bootstrap 冒煙）；只是使用工具包不需要跑
 .github/                     CI 設定、Dependabot、Issue 表單
 bootstrap.sh                 佈署腳本
 user-settings-fragment.json  要合併進使用者層 settings.json 的設定片段

@@ -94,7 +94,7 @@ hooks/                       Claude Code hook scripts (task card, handoff snapsh
 templates/                   Templates for personal settings (including the document map) and the handoff file HANDOFF.md
 tools/                       Doc reference checker, bilingual README structure check, and monthly usage review
 docs/                        Setup guide, design notes, Claude Code mechanics, a portability guide, and release rules
-tests/                       Regression tests for the hook command guard and the bootstrap smoke test
+tests/                       Regression tests for maintainers (command guard, hooks, bootstrap smoke); not needed just to use the kit
 .github/                     CI settings, Dependabot, issue form
 bootstrap.sh                 Deploy script
 user-settings-fragment.json  Settings fragment to merge into the user-level settings.json
