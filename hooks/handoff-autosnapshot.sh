@@ -4,7 +4,7 @@
 # 用途：context 壓縮完成後，把 hook stdin JSON 的 `compact_summary`（壓縮後摘要全文）寫進
 #   該專案筆記目錄 HANDOFF.md 的「⚙️ 自動快照」段（`<!-- handoff:auto:start -->`…`<!-- handoff:auto:end -->` 之間），
 #   整段覆蓋、只留最新一份。人工段（handoff:manual）與其他任何位元一律不動。
-#   寫入格式（權威＝rules/COLLABORATION_PROTOCOLS.md §3）：
+#   寫入格式（權威＝hooks/README.md §3；HANDOFF 整體格式才是 rules/COLLABORATION_PROTOCOLS.md §3）：
 #     > 自動快照：<ISO 時間>・trigger=<manual|auto>・session=<session_id 前 8 碼>
 #     （空一行）
 #     <compact_summary 全文>

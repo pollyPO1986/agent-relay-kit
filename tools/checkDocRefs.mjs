@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // checkDocRefs — 文件引用機械檢查（保鮮 Phase 2 落地）
-// 三類檢查（皆純機械、report-only）：
+// 四類檢查（皆純機械、report-only）：
 //   1. 路徑存在性：md 內 inline code 的相對路徑 → fs 驗存在
 //   2. npm script 名：`npm run <name>` → 對主 repo package.json scripts
 //   3. 版本一致性：主 repo CLAUDE.md 的「`pkg` vX.Y.x」條文 → node_modules 實裝
+//   4. 章節引用：制度 repo 自己的檔裡「`X.md` §N」→ 該檔真的有這一節（兩種跑法都檢）
 // 個人工具、不入專案版控；語意判斷（狀態過期／雙源）仍歸 /audit-workflow。
 // 兩種跑法：
 //   專案模式：--repo <主repo> [--notes <筆記目錄>] [--workflow <agent-relay-kit>] [--allow <白名單清單檔>]（三類都檢；專案沒有 package.json＝非 Node 專案，第 2、3 類略過並印一行說明）
@@ -96,8 +97,8 @@ const report = (file, lineNo, rule, hit) => findings.push(`${file}:${lineNo}｜$
 // 只認「已知專案頂層目錄開頭」的 inline code token，避開套件名（@scope/pkg）與 URL。
 const PATH_PREFIXES = /^(docs|server|app|shared|scripts|tests|public|rules|projects|skills|tools|decisions|topics|history|archive|front-end|full-stack|\.claude|\.scratch)\//
 // 只掃制度 repo 時：只檢住在制度 repo 裡的頂層目錄；其餘前綴（app/、.claude/、scripts/…）指向使用者的專案，沒有專案可對照，不檢。
-// hooks/、templates/、agents/ 只在這個模式檢；專案模式的 PATH_PREFIXES 不含它們（專案文件裡同名開頭的路徑不一定指制度 repo）。
-const WORKFLOW_ONLY_PREFIXES = /^(docs|rules|skills|tools|hooks|templates|agents)\//
+// hooks/、templates/、agents/、tests/ 只在這個模式檢；專案模式的 PATH_PREFIXES 不含它們（專案文件裡同名開頭的路徑不一定指制度 repo）。
+const WORKFLOW_ONLY_PREFIXES = /^(docs|rules|skills|tools|hooks|templates|agents|tests)\//
 const looksDynamic = (t) => /[*{}<>$〔【]/.test(t) || /<[^>]+>/.test(t) || /feature-X/.test(t)
 // 否定語境：該行在講「已刪／已移除／被取代」的東西，路徑不存在＝正解、非過期
 const NEGATIVE_CONTEXT = /取代|已刪|刪除|不搬|移除|退役|作廢|已不存在|已凍結|撤|移到|已移/
@@ -166,6 +167,50 @@ function checkPaths(file, text) {
   }
 }
 
+// ---- 檢查 4：章節引用（只檢制度 repo 自己的檔）---------------------------------
+// 樣式：`X.md` §N（N＝3、3-1、5-1、一-2-2）；有寫檔名才檢，「協定 §3」這種省略檔名的不檢。
+// 目標檔只認制度 repo 裡找得到的（rules/、docs/、根目錄、hooks/README.md）；找不到的檔交給檢查 1，這裡略過。
+// 標題取開頭的編號：「## 3. 標題」「### 3-1 標題」「### 2-2. 標題」「## 一、標題」；中文數字大節底下的小節，
+//   另外登記成「一-2-2」這種複合鍵，對應 MAINTENANCE_AND_LETTER.md 的寫法。
+const sectionCache = new Map()
+function sectionKeysOf(path) {
+  if (sectionCache.has(path)) return sectionCache.get(path)
+  const keys = new Set()
+  let top = null
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const h = /^(#{2,})\s+([0-9]+(?:-[0-9]+)*|[一二三四五六七八九十]+)(?=[.、\s])/.exec(line)
+    if (!h) continue
+    const key = h[2]
+    if (/^[一二三四五六七八九十]+$/.test(key)) top = key
+    keys.add(key)
+    if (top && key !== top && /^[0-9]/.test(key)) keys.add(`${top}-${key}`)
+  }
+  sectionCache.set(path, keys)
+  return keys
+}
+function findWorkflowDoc(name) {
+  if (!workflowRoot) return null
+  const candidates = [
+    join(workflowRoot, 'rules', name),
+    join(workflowRoot, 'docs', name),
+    join(workflowRoot, name),
+    ...(name === 'README.md' ? [join(workflowRoot, 'hooks', 'README.md')] : []),
+  ]
+  return candidates.find((p) => existsSync(p)) ?? null
+}
+function checkSections(file, text) {
+  if (!(workflowOnly || inWorkflowRepo(file))) return
+  for (const [lineNo, line] of liveLines(text)) {
+    for (const m of line.matchAll(/(?:`[^`\s]*\/)?`?([A-Z][A-Z_]+\.md)`?\s*§\s*([0-9]+(?:-[0-9]+)*|[一二三四五六七八九十]+(?:-[0-9]+)*)/g)) {
+      const [, name, sec] = m
+      // hooks/README.md 寫成 `hooks/README.md` §N 時要對 hooks 的 README，不是根目錄 README
+      const path = /hooks\/README\.md/.test(m[0]) ? join(workflowRoot, 'hooks', 'README.md') : findWorkflowDoc(name)
+      if (!path) continue
+      if (!sectionKeysOf(path).has(sec)) report(file, lineNo, '章節不存在', `${name} §${sec}`)
+    }
+  }
+}
+
 // ---- 檢查 2：npm script 名（只在專案模式跑：要對主 repo 的 package.json） ----
 // 非 Node 專案（沒有 package.json）：第 2、3 類檢查都要 package.json，整個略過並說明，不要丟 stack trace
 const hasPkg = Boolean(repoRoot) && existsSync(join(repoRoot, 'package.json'))
@@ -215,11 +260,12 @@ function checkVersions() {
 for (const file of targets) {
   const text = readFileSync(file, 'utf8')
   checkPaths(file, text)
+  checkSections(file, text)
   if (hasPkg) checkNpmScripts(file, text)
 }
 if (hasPkg && existsSync(join(repoRoot, 'CLAUDE.md'))) checkVersions()
 
-const mode = workflowOnly ? '；只掃制度 repo：只檢路徑' : ''
+const mode = workflowOnly ? '；只掃制度 repo：檢路徑與章節引用' : ''
 if (findings.length) {
   console.log(findings.join('\n'))
   console.log(`\ncheck:doc-refs — ${findings.length} 筆待確認（report-only；歷史引用誤中請人工判別${mode}）`)

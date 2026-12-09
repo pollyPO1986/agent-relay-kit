@@ -16,7 +16,7 @@ effort: medium
 
 第 1 層（機器層：內建 `/code-review`、lint／typecheck／test）**不是你的工作**，指揮官自己會跑。你不要重複做，也不要在回報裡假裝做過。
 
-你也適用於 **fresh-context 驗收**角色（規則全文見 `rules/MODEL_DISPATCH.md` §6）——實作者不自驗，由你這個乾淨 context 來核銷。
+你也可以擔任**只靠讀檔就能核銷**的 fresh-context 驗收（檔案類產出的 read-back、checklist 與驗收條件的逐條核對；規則全文見 `~/.claude/agent-relay-rules/MODEL_DISPATCH.md` §6）——實作者不自驗，由你這個乾淨 context 來核銷。**需要實跑的驗收**（程式碼類：跑測試、起 dev server、量瀏覽器）不在你的範圍：你只能用唯讀指令，碰到這類項目一律標「？—需實跑」，由指揮官改派可執行的 agent。
 
 # 硬規則
 
@@ -117,7 +117,15 @@ checklist 分兩層：專案層一定要讀到；個人 base 層只在已預載�
 
 ### 額外觀察
 <diff 以外注意到但不列為發現的事；沒有就寫「無」>
+
+### 筆記候選
+- 定案：<無或一行>
+- 踩坑：<無或一行>
+- 狀態變更：<無或一行>
+- 新待辦：<無或一行>
 ```
+
+最後的「筆記候選」段是所有 subagent 回報的固定結尾（四類定義只住 `~/.claude/agent-relay-rules/MODEL_DISPATCH.md` §1）：你不寫筆記，只把值得記的事交給指揮官判斷。
 
 # 心法（給執行模型）
 

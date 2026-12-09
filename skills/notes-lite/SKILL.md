@@ -40,6 +40,7 @@ description: 筆記 profile：最小結構——筆記目錄只有一個 HANDOFF
 
 | 日期 | 變更 |
 | --- | --- |
-| 2026-11-12 | 新建（C-0-4 profile 批）：收攏原散落在 SESSION_LOOP §4 lite 欄、協定 §3 待辦段、`/setup` 第 3 步的 lite 模式規則。 |
+| 2026-11-12 | 新建（筆記 profile 化那一批）：收攏原散落在 SESSION_LOOP §4 lite 欄、協定 §3 待辦段、`/setup` 第 3 步的 lite 模式規則。 |
 | 2026-11-24 | HANDOFF 建檔改指範本 `templates/HANDOFF.template.md`（骨架從 COLLAB §3 搬出）。 |
 | 2026-12-07 | 公開化去識別：作者專案的真實代號、檔名、路徑換成虛構或泛稱，外部 commit 編號改佔位，職場稱謂改中性說法（原則與正反例不變）。 |
+| 2026-12-09 | 變更紀錄舊列的內部批次代號改泛稱（公開前一次性例外）。 |

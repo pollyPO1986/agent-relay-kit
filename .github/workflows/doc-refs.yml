@@ -1,4 +1,4 @@
-# 文件引用檢查：文件裡寫到的本 repo 路徑（rules/、docs/、skills/、tools/、hooks/、templates/、agents/）不存在就失敗。
+# 文件引用檢查：文件裡寫到的本 repo 路徑（rules/、docs/、skills/、tools/、hooks/、templates/、agents/、tests/）不存在，或「X.md §N」引用的章節不存在，就失敗。
 # 第二步：兩語系 README 結構同步檢查（標題、程式碼區塊、相對連結）。
 # 本機等同指令：node tools/checkDocRefs.mjs --workflow . ；node tools/checkReadmeSync.mjs .
 name: doc-refs

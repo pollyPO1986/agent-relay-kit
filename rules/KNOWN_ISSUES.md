@@ -79,6 +79,10 @@
   `「$PROJECT」`）會把該字元誤併進變數名，`set -u` 下炸 unbound
   variable（bootstrap.sh 實測）。腳本內變數一律寫
   `${VAR}`，尤其前後有中文時。
+- **hook 腳本有語法錯誤＝所有 session 的 Bash 全被擋**：bash 遇到語法錯誤會以 exit 2 結束（實測），而 Claude Code 把 PreToolUse hook 的 exit 2 當成「擋下這個工具呼叫」。hooks 經 symlink 即時生效，所以 `bash-guard.sh` 多一個錯字，**所有專案、所有視窗的每一條 Bash 指令**都會被擋，包括想拿來修它的那條。
+  - 預防：改 hook 腳本後、存檔生效前，先在副本上跑 `bash -n <檔>`（只檢查語法、不執行），再跑 `bash tests/run-bash-guard-tests.sh` 與 `bash tests/run-hook-tests.sh`。
+  - 救回：Edit／Write 工具不經過 Bash hook，直接用 Edit 改回；改不回就暫時從 `~/.claude/settings.json` 拿掉那個 hook 的 command，開新 session 生效。
+  - 同理：hook 透過 symlink 讀主 checkout，開分支改 hook 時，分支上的半成品立即對所有 session 生效（分支紀律見 agent-relay-kit `CLAUDE.md`「分支看大小分流」）。
 - **`grep -r` 預設不跟隨 symlink**：對「底下全是 symlink」的目錄（例：工具建的快取連結層）用 Bash `grep -r`，命中恆為 0，是假的「查無」。要搜就改用 `grep -R`，或直接 grep 連結指向的真實路徑；Claude Code 的 Read／Grep 工具會跟隨 symlink，不受影響。
 
 ## 5. skills 相關
@@ -166,3 +170,4 @@
 | 2026-12-07 | §5「個人層 skill 會蓋掉專案層同名 skill」的實例改用示意名稱 `deploy`／`my-deploy`（沿用同條官方原文的例子；原本的真實 skill 名尚未公開）；變更紀錄兩列同步（公開前一次性例外）。 |
 | 2026-12-09 | 變更紀錄舊列措辭改中性：11-24 那列括號裡的專名類別改為「內部代碼」（公開前一次性例外）。 |
 | 2026-12-09 | §1「settings 明文機密」偵測範圍補 MCP 設定檔（`~/.claude.json`、專案 `.mcp.json`；官方 MCP 文件 installation scopes），手動全掃一併涵蓋。 |
+| 2026-12-09 | §4 新增「hook 腳本有語法錯誤＝所有 session 的 Bash 全被擋」：bash 語法錯誤 exit 2（實測）被當成擋下；預防（`bash -n`＋兩支測試）與救回（Edit 工具、暫時拿掉 hook）。 |
