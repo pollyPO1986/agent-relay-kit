@@ -32,7 +32,7 @@
 - **settings 明文機密：「Yes, and don't ask again」會把指令規則寫進設定檔（官方 permissions 文件查證）。**
   - 機制：規則存到「git repo root 的 `.claude/settings.local.json`，經 worktree 解析回主 checkout」，整個 repo 的後續 session 都生效（該檔是 symlink 時寫入會被拒，見 §3「拒絕經過 symlink 寫專案的 settings 檔」）。多數情況存成前綴（如 `npm test *`），複合指令每段各存一條；但產生規則的演算法官方沒寫，**不能排除整行原樣存下**——指令裡若帶 token／密碼就跟著變明文。與訂閱登入憑證無關（那在 Keychain）。
   - 外洩路徑＝指令帶實值（預防＝`LOCAL_TOOLBOX.md` §2「指令字串裡不放機密值」）＋該檔沒被 gitignore 而入版控（bootstrap §5 會警告未 gitignore）。
-  - 偵測：①自動——使用者層 SessionStart hook `hooks/secret-scan-session.sh` 開場掃 `~/.claude/settings.json`＋當前專案主 checkout 的兩個 settings 檔，命中才注入警告（只報檔案:行號＋類型、不印值；設計見 `hooks/README.md` §7）②手動全掃——`hooks/secret-scan-session.sh --all`（家目錄 5 層內全部 `.claude/settings*.json`，約 1–5 秒；`/audit-workflow` workflow scope 會跑）。正則清單只住該腳本。
+  - 偵測：①自動——使用者層 SessionStart hook `hooks/secret-scan-session.sh` 開場掃 `~/.claude/settings.json`＋當前專案主 checkout 的兩個 settings 檔＋MCP 設定（`~/.claude.json`、專案根目錄 `.mcp.json`），命中才注入警告（只報檔案:行號＋類型、不印值；設計見 `hooks/README.md` §7）②手動全掃——`hooks/secret-scan-session.sh --all`（家目錄 5 層內全部 `.claude/settings*.json`、`.mcp.json` 加 `~/.claude.json`，約 1–9 秒；`/audit-workflow` workflow scope 會跑）。正則清單只住該腳本。
   - 處置（命中時）：①刪掉該行規則（直接編輯該 settings 檔）②到服務商撤銷並重發該憑證——刪檔不等於安全，值可能已在 transcript 或備份裡 ③若該檔曾入版控，查 `git log -p -- <檔>`；歷史裡有就要改寫歷史（`git filter-repo --replace-text`，先 `git clone --mirror` 備份），已 push 的還要通知協作者重 clone——這步屬不可逆操作，交使用者拍板執行。處理時不要把機密值複述進對話。
   - 為什麼不用其他事件：`SessionEnd` 預設 1.5 秒、輸出只閃 stderr、模型看不到；`Stop` 每回合跑太頻繁；`ConfigChange` 擋下時「surfaces no message to you or to Claude」、擋的只是 session 套用不是落檔，且 Claude Code 自己寫入時是否觸發官方沒寫（hooks-guide：「fires when an external process or editor modifies」）。
 - **使用者層頂層 `effortLevel` 對 Opus 5.5 與之後的型號無效，要看 `modelSettings.<型號>.effortLevel`（官方 `code.claude.com/docs/en/settings-reference` #effortlevel、#modelsettings）。**
@@ -165,3 +165,4 @@
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
 | 2026-12-07 | §5「個人層 skill 會蓋掉專案層同名 skill」的實例改用示意名稱 `deploy`／`my-deploy`（沿用同條官方原文的例子；原本的真實 skill 名尚未公開）；變更紀錄兩列同步（公開前一次性例外）。 |
 | 2026-12-09 | 變更紀錄舊列措辭改中性：11-24 那列括號裡的專名類別改為「內部代碼」（公開前一次性例外）。 |
+| 2026-12-09 | §1「settings 明文機密」偵測範圍補 MCP 設定檔（`~/.claude.json`、專案 `.mcp.json`；官方 MCP 文件 installation scopes），手動全掃一併涵蓋。 |

@@ -3,15 +3,15 @@
 #
 # 用途：比對 stdin JSON 的 tool_input.command，命中下列任一條就 exit 2 擋下（stderr 回饋給模型）：
 #   1. 裸呼叫 python／python3（含 python3.12 這類版本尾碼）（rules/LOCAL_TOOLBOX.md §2 Python 條）。
-#   2. sed 就地改檔（-i／-i.bak／-ni／-I／--in-place，含 gsed）（§2「禁止的改檔方式」）。
+#   2. sed 就地改檔（-i／-i.bak／-ibak／-i~／-ni／-I／--in-place，含 gsed）（§2「禁止的改檔方式」）。
 #   3. perl 就地改檔（-i／-pi／-i.bak 等）（同上）。
-#   4. git force push（-f、--force、--force-with-lease、+refspec）：個人層範本「Git 操作權限」列為絕對禁止，
-#      只寫成文字攔不住，這裡做機械攔截。
-#   「指令位置」：行首、| ; & ` ( { $( 之後、xargs 之後、find -exec 之後、bash -c "…" 引號內；
-#   之後可接任意個前綴：then／do／else／time／! ／{ ／( ／env／command／exec／sudo／nice／nohup／
-#   timeout <秒數>／VAR=值，以及絕對路徑（/usr/bin/sed）。
+#   4. git force push（-f、--force、--force-with-lease、--mirror、+refspec 含加引號）：個人層範本「Git 操作權限」
+#      列為絕對禁止，只寫成文字攔不住，這裡做機械攔截。
+#   「指令位置」：行首、| ; & ` ( { $( 之後、xargs 之後、find -exec 之後、bash -c／bash -lc 等 sh 系 "…" 引號內；
+#   之後可接任意個前綴：then／do／else／time／! ／{ ／( ／env／command／exec／sudo（含 -u 使用者等開關）／
+#   nice／nohup／timeout <秒數>／VAR=值；前綴與指令都可帶絕對路徑（/usr/bin/env、/usr/bin/sed）。
 # 已知誤擋：引號內含 | ; & 再接被擋的指令（如 git commit -m "a; sed -i b"）、heredoc 某行以被擋指令開頭、
-#   sed 腳本內容含「空白-i空白」（如 sed -E 's/ -i / /'）。被擋時改寫指令即可（例：grep -F、改用 Write 建檔）。
+#   sed 腳本內容含「空白-i空白」（如 sed -E 's/ -i / /'）、sed 參數裡以 -i 開頭的檔名（與 -ibak 無法區分）。被擋時改寫指令即可（例：grep -F、改用 Write 建檔）。
 # 已知漏擋：寫進腳本檔再執行、eval、變數展開組出的指令；ruby -pi、awk -i inplace 不在禁令範圍。
 #   第一道防線仍是禁令本身。
 # 回歸測試：tests/bash-guard-cases.tsv＋tests/run-bash-guard-tests.sh（CI 會跑）；改正則先加案例再改。
@@ -24,8 +24,10 @@ cmd="$(printf '%s' "${input}" | jq -r '.tool_input.command // ""' 2>/dev/null)" 
 [ -n "${cmd}" ] || exit 0
 
 # 指令位置：分隔符號之後，再接任意個前綴字，最後可帶路徑
-sep='(^|[|;&`({]|\$\(|xargs[[:space:]]+([^|;&]*[[:space:]])?|-exec[[:space:]]+|-c[[:space:]]+["'"'"'])'
-prefix='(then|do|else|time|!|\{|\(|env|command|exec|sudo|nice|nohup|timeout[[:space:]]+[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]|;&]*)'
+# shell 的 -c 可和其他開關叢集（bash -lc、sh -ec），只認 sh 系直譯器，避免 grep -c "…" 這類誤中
+sep='(^|[|;&`({]|\$\(|xargs[[:space:]]+([^|;&]*[[:space:]])?|-exec[[:space:]]+|-c[[:space:]]+["'"'"']|(ba|z|da|k)?sh[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*-[a-zA-Z]*c[a-zA-Z]*[[:space:]]+["'"'"'])'
+# 前綴可帶路徑（/usr/bin/env）；sudo 可帶開關與開關參數（sudo -u me、sudo -E）
+prefix='(then|do|else|time|!|\{|\(|([^[:space:]|;&]*/)?(env|command|exec|nice|nohup)|([^[:space:]|;&]*/)?sudo([[:space:]]+-[a-zA-Z]+([[:space:]]+[^-[:space:]|;&][^[:space:]|;&]*)?)*|timeout[[:space:]]+[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]|;&]*)'
 pos="${sep}[[:space:]]*(${prefix}[[:space:]]+)*([^[:space:]|;&]*/)?"
 # 參數區：不跨越指令分隔，也不跨進 $( … ) 子指令（避免 sed -n 5p "$(rg -li x)" 誤中）
 args='([^|;&($]*[[:space:]])?'
@@ -33,12 +35,13 @@ args='([^|;&($]*[[:space:]])?'
 endflag="([[:space:].'\"]|\$)"
 
 re_python="${pos}python(3(\\.[0-9]+)?)?([[:space:]]|\$)"
-re_sed="${pos}g?sed[[:space:]]+${args}(-[a-zA-Z]*[iI]${endflag}|--in-place)"
+# GNU sed 的 -i 可直接黏備份尾碼（-ibak、-i~、-i_old），所以 -i 後面接任何非空白字元都算
+re_sed="${pos}g?sed[[:space:]]+${args}(-[a-zA-Z]*[iI]([^[:space:]]*)${endflag}|--in-place)"
 # perl 開關可叢集（-pi、-lpi、-0777 -pi）；只認可接在 i 前面的無參數開關，避免 -Mstrict 這類誤中
 re_perl="${pos}perl[[:space:]]+${args}-[pnlaws0-9]*i${endflag}"
 # git 與 push 之間只允許全域選項（-C 路徑、-c k=v、--no-pager…），避免 commit 訊息裡的「git push -f」誤中
 git_opts='((-C|-c)[[:space:]]+[^[:space:]]+[[:space:]]+|--?[a-zA-Z][a-zA-Z-]*(=[^[:space:]]*)?[[:space:]]+)*'
-re_force="${pos}git[[:space:]]+${git_opts}push([[:space:]]+[^|;&]*)?[[:space:]](-[a-zA-Z]*f[a-zA-Z]*|--force|--force-with-lease(=[^[:space:]]*)?|--force-if-includes|\\+[^[:space:]]+)([[:space:]]|\$)"
+re_force="${pos}git[[:space:]]+${git_opts}push([[:space:]]+[^|;&]*)?[[:space:]](-[a-zA-Z]*f[a-zA-Z]*|--force|--force-with-lease(=[^[:space:]]*)?|--force-if-includes|--mirror|[\"']?\\+[^[:space:]]+)([[:space:]]|\$)"
 
 if printf '%s' "${cmd}" | grep -Eq "${re_python}"; then
   echo '🚫 禁止裸呼叫 python/python3（rules/LOCAL_TOOLBOX.md §2）：臨時 JSON 解析改用 jq；要跑 Python 一律 uv run／uvx。' >&2

@@ -23,9 +23,15 @@ input="$(cat)"
 [ -n "${input}" ] || exit 0
 
 cwd="$(printf '%s' "${input}" | jq -r '.cwd // ""' 2>/dev/null)" || exit 0
+session_id="$(printf '%s' "${input}" | jq -r '.session_id // ""' 2>/dev/null)" || session_id=""
+short_session="$(printf '%s' "${session_id}" | cut -c1-8)"
 
 HANDOFF=""
 locate_handoff "${cwd}" || exit 0
 
 printf '⚙️ context 剛壓縮過。繼續前先用 Read 讀 %s 並回報核銷（人工段優先、自動快照段次之；格式權威 COLLABORATION_PROTOCOLS §3）。\n' "${HANDOFF}"
+# 自動快照槽是所有 session 共用的，只留最新一份：別的窗後來壓縮過，就會蓋掉本窗的摘要
+if [ -n "${short_session}" ]; then
+  printf '⚠️ 自動快照段只留最新一份、所有視窗共用：核對它的 session= 是否為本窗的 %s，不同就只當參考，不要當成本窗的進度。\n' "${short_session}"
+fi
 exit 0
