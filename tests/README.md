@@ -1,0 +1,24 @@
+# tests/：給維護者用的測試
+
+> 只是使用工具包，不需要跑這些測試。`bootstrap.sh` 不會佈署這個資料夾，它對你的 Claude Code session 沒有任何作用。
+> For maintainers only: you don't need to run these tests just to use the kit. `bootstrap.sh` doesn't deploy this folder.
+
+## 什麼時候要跑
+
+你改了下面任何一處，就是維護者，改完要跑對應的測試：
+
+- 改了 `hooks/` → `run-bash-guard-tests.sh`、`run-hook-tests.sh`。改 hook 要在 worktree 改、測試全過才合回，做法見 `rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」條。
+- 改了 `bootstrap.sh` → `run-bootstrap-smoke.sh`。
+- 改了 `tools/` → 直接跑那支工具確認結果（例：`node tools/checkDocRefs.mjs --workflow .`）；這個資料夾沒有 `tools/` 的測試。
+
+## 有哪些
+
+| 檔案 | 測什麼 | 跑法（任何位置皆可） |
+| --- | --- | --- |
+| `run-bash-guard-tests.sh`＋`bash-guard-cases.tsv` | `hooks/bash-guard.sh` 指令守門：該擋的擋、該放行的放行（案例住 tsv，改正則前先加案例） | `bash tests/run-bash-guard-tests.sh` |
+| `run-hook-tests.sh` | 換窗快照三支（autosnapshot／remind／locate）、需求卡 hook、開場機密掃描 | `bash tests/run-hook-tests.sh` |
+| `run-bootstrap-smoke.sh` | `bootstrap.sh` 的佈署結果：連結建得對、該保留的沒被動、該停下的有停下 | `bash tests/run-bootstrap-smoke.sh` |
+
+- 全部符合＝exit 0；有不符會列出來並 exit 1。
+- `run-hook-tests.sh` 與 `run-bootstrap-smoke.sh` 在暫存目錄裡用假的 HOME 跑，不碰你真的 `~/.claude`、個人層與筆記。
+- 每個 PR 的 CI（`.github/workflows/shell-checks.yml`）都會跑這三支。
