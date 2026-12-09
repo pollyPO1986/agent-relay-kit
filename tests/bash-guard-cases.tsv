@@ -14,6 +14,9 @@
 擋	xargs python3 x.py
 擋	FOO=1 python3 x.py
 擋	ls | python3 -c 'import sys'
+擋	/usr/bin/env python3 x.py
+擋	bash -lc "python3 x.py"
+擋	sudo -u me python3 x.py
 # ── python：要放
 放	uv run python x.py
 放	uvx ruff check .
@@ -40,16 +43,19 @@
 擋	find . -name '*.md' -exec sed -i s/a/b/ {} +
 擋	ls | xargs sed -i s/a/b/
 擋	bash -c "sed -i s/a/b/ f"
+擋	sed -ibak s/a/b/ f.txt
+擋	sed -i~ s/a/b/ f.txt
+擋	sed -E -i_old s/a/b/ f
 # ── sed：要放
 放	sed -n 5p f
 放	sed -n 5p "$(rg -li foo)"
-放	sed -n 1p f.txt -- -index
 放	echo a | sed s/a/b/ > out-i
 放	sed -n '/-i/p' f
 放	echo "$(sed -n 1p f)" | grep -i x
 # ── sed：已知誤擋（見 hooks/README.md §8）
 擋	git commit -m "docs; sed -i 說明"
 擋	sed -E 's/ -i / /' f
+擋	sed -n 1p f.txt -- -index
 
 # ── perl：要擋
 擋	perl -pi -e s/a/b/ f
@@ -74,6 +80,9 @@
 擋	git -C repo push -f
 擋	git --no-pager push --force
 擋	cd repo && git push -f
+擋	git push origin "+main"
+擋	git push origin '+main'
+擋	git push --mirror origin
 # ── git push：要放
 放	git push
 放	git push -u origin HEAD

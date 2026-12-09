@@ -89,11 +89,11 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 > 跟 §1–§6 無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
 
 - **要解決的問題**：使用者選「Yes, and don't ask again」時，指令規則會寫進 `settings.local.json`；指令若帶 token／密碼就變明文（機制與處置的權威＝`rules/KNOWN_ISSUES.md` §1「settings 明文機密」；預防規則＝`rules/LOCAL_TOOLBOX.md` §2）。
-- **做法**：掛 `SessionStart`（matcher `startup|resume|clear`，與需求卡同一組），掃三個檔：`~/.claude/settings.json`、專案主 checkout 的 `.claude/settings.json` 與 `.claude/settings.local.json`。主 checkout 用 `git rev-parse --git-common-dir` 求（官方：rule 存在 repo root、經 worktree 解析回主 checkout）；不在 git repo 改掃 cwd 下同名檔。
+- **做法**：掛 `SessionStart`（matcher `startup|resume|clear`，與需求卡同一組），掃五個檔：`~/.claude/settings.json`、專案主 checkout 的 `.claude/settings.json` 與 `.claude/settings.local.json`，以及 MCP 伺服器設定 `~/.claude.json`（local／user 範圍）與專案根目錄的 `.mcp.json`（project 範圍）——`claude mcp add` 帶的 `--header`、`--env` token 會寫進這兩個檔（官方 MCP 文件）。主 checkout 用 `git rev-parse --git-common-dir` 求（官方：rule 存在 repo root、經 worktree 解析回主 checkout）；不在 git repo 改掃 cwd 下同名檔。
 - **輸出**：乾淨＝零輸出（不吃 token）；命中＝注入「檔案 第 N 行：疑似 <類型>」＋處置指標。**只取行號、絕不印命中內容**——警告本身不能把機密再帶進 context／transcript。
 - **為什麼是 SessionStart**：plain-text stdout 會進模型 context，模型會轉告使用者並協助處置；一個 session 只跑一次、實測 0.2–0.4 秒。其他事件不採用的理由見 `rules/KNOWN_ISSUES.md` §1 該條末項。
 - **為什麼不含 `compact`**：壓縮不新增落檔來源，開場掃過即可；腳本內也再檢查 `source`。
-- **手動全掃**：`hooks/secret-scan-session.sh --all`——家目錄 5 層內全部 `.claude/settings*.json`，不讀 stdin、不需 jq，結尾印「N 個 settings 檔，零命中」或命中清單；`/audit-workflow` workflow scope 會跑。hook 不做全掃：實測 1.4–2.8 秒，每次開場都付不值得。
+- **手動全掃**：`hooks/secret-scan-session.sh --all`——家目錄 5 層內全部 `.claude/settings*.json`（含 `.bak-*` 備份）與 `.mcp.json`，加上 `~/.claude.json`，不讀 stdin、不需 jq，結尾印「N 個設定檔，零命中」或命中清單；`/audit-workflow` workflow scope 會跑。hook 不做全掃：實測 1.4–2.8 秒，每次開場都付不值得。
 - **單一資料源**：正則清單只住腳本內 `PATTERNS`（`類型|ERE` 一行一類）；hook 與 `--all` 共用。新增類型先跑下方離線測試的正反樣本。
 - **開關**：刪掉 `settings.json` `hooks.SessionStart` 裡 `startup|resume|clear` 那組的這支 command 即可；改完開新 session 才生效。
 - **離線測試**（scratchpad 內做，假 token 用拼接產生、不寫真值）：
@@ -112,7 +112,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
   - perl：`-i`、`-pi`、`-lpi`、`-i.bak`；只認可叢集在 `i` 前面的無參數開關，避免 `-Mstrict` 誤中。
   - git force push：`push` 後出現 `-f`（含 `-uf` 這類叢集）、`--force`、`--force-with-lease`、`--force-if-includes`、`+refspec`。`git` 與 `push` 之間只認全域選項（`-C 路徑`、`--no-pager`），所以 `git commit -m "不要 git push -f"` 不誤中。不用 settings 的 deny 前綴規則做，是因為前綴攔不到旗標放在後面的寫法（`git push origin main --force`）。
   - 四條共用「指令位置」：行首、`|` `;` `&` `` ` `` `(` `{` `$(` 之後、`xargs`、`find -exec`、`bash -c "…"`；之後可接任意個前綴：`then`／`do`／`else`／`time`／`!`／`env`／`command`／`exec`／`sudo`／`nice`／`nohup`／`timeout <秒數>`／`VAR=值`，以及絕對路徑（`/usr/bin/sed`）。參數區不跨進 `$( … )` 子指令，`sed -n 5p "$(rg -li x)"` 不誤中。
-- **已知誤擋**：引號內含 `|` `;` `&` 再接被擋的指令（如 `git commit -m "a; sed -i b"`）；heredoc 某一行以被擋指令開頭（grep 逐行比對，行首即指令位置）；sed 腳本內容含「空白 -i 空白」（如 `sed -E 's/ -i / /'`）。被擋就改寫指令，例：改用 `grep -F`、改用 Write 工具建檔。
+- **已知誤擋**：引號內含 `|` `;` `&` 再接被擋的指令（如 `git commit -m "a; sed -i b"`）；heredoc 某一行以被擋指令開頭（grep 逐行比對，行首即指令位置）；sed 腳本內容含「空白 -i 空白」（如 `sed -E 's/ -i / /'`）；sed 參數裡有以 `-i` 開頭的檔名（如 `sed -n 1p -- -index`，GNU sed 的 `-ibak` 備份尾碼寫法與它無法用正則區分）。被擋就改寫指令，例：改用 `grep -F`、改用 Write 工具建檔。
 - **已知漏擋**：把指令寫進腳本檔再執行、`eval`、變數展開組出的指令；`ruby -pi`、`awk -i inplace` 不在禁令範圍。
 - **不攔 `node -e`**：常用於唯讀（讀版號、解析 JSON），分不出是否在改檔。
 - **故障放行**：jq 不在、stdin 空、解析失敗＝exit 0。守門壞掉不能卡住所有 Bash 指令。
@@ -135,3 +135,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-04 | hooks 入口改名：`~/.claude/workflow-hooks` → `~/.claude/agent-relay-hooks`（避開 Claude Code 自己的 workflow 功能撞名、一看就知道屬於本工具包）；舊入口由 bootstrap 在 settings 不再使用後移除。 |
 | 2026-12-04 | 技術審查修正：§8 bash-guard 指令位置補 `then`／`do`／`else`／`time`／`!`／`{`／`nohup`／`timeout`／`VAR=值` 前綴，python 認版本尾碼，sed 認 `-I` 並加開關邊界，新增 git force push 攔截；**回歸測試改留 repo**（`tests/bash-guard-cases.tsv` 70 案＋CI `shell-checks`，推翻 2026-11-18「測試檔不留 repo」的決定——正則一改再改，沒有回歸保護容易改壞，使用者同意）。§1～§5 自動快照：標記改成必須獨佔一行（替換與計數同一判準）、摘要內的標記改寫成 `handoff-quoted`、寫入時保留 symlink 與原權限、主 checkout 路徑含空白也能定位、測試變數改成要加 `HANDOFF_TEST_MODE=1`。§6 slash command 判斷不再把 `/Users/…` 路徑開頭的訊息當指令。§7 機密掃描加 6 類（GitLab、Google API key、`curl -u`、`PGPASSWORD`、通用 KEY／TOKEN 變數、`--token` 參數），`--all` 連 `settings*.json.bak-*` 一起掃。 |
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
+| 2026-12-09 | 技術審查修正（第 1 批）：§8 bash-guard 補擋 8 種繞過（`/usr/bin/env python3`、`bash -lc "…"`、`sudo -u 使用者`、GNU sed 黏備份尾碼的 `-ibak`／`-i~`／`-i_old`、`git push --mirror`、加引號的 `+refspec`），已知誤擋補「sed 參數裡以 -i 開頭的檔名」；§7 機密掃描範圍加 MCP 設定（`~/.claude.json`、專案 `.mcp.json`）；HANDOFF 提醒句要求核對自動快照的 `session=`；需求卡 hook 修長訊息誤判（pipe 遇 SIGPIPE）；新增 `tests/run-hook-tests.sh`（HANDOFF、需求卡、機密掃描 29 項斷言，CI 在 Linux 與 macOS bash 3.2 各跑一次）。 |

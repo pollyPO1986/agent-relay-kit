@@ -1,7 +1,7 @@
 # Shell 腳本檢查：①shellcheck 掃 bootstrap.sh、hooks/、tools/、tests/ 的 .sh（warning 以上就失敗）
 # ②bash-guard 回歸測試（tests/bash-guard-cases.tsv；改正則先加案例）③bootstrap 冒煙測試（Linux＋macOS 各跑一次）。
-# 本機等同指令：shellcheck -x -P SCRIPTDIR bootstrap.sh hooks/*.sh tools/*.sh tests/*.sh ；bash tests/run-bash-guard-tests.sh ；
-#   bash tests/run-bootstrap-smoke.sh
+# 本機等同指令（shellcheck 用 v0.12.0，與 CI 同版）：shellcheck -S warning -x -P SCRIPTDIR bootstrap.sh hooks/*.sh tools/*.sh tests/*.sh ；
+#   bash tests/run-bash-guard-tests.sh ；bash tests/run-hook-tests.sh ；bash tests/run-bootstrap-smoke.sh
 name: shell-checks
 
 on:
@@ -17,20 +17,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: 確認工具（runner 映像通常已內建；沒有才安裝）
+      # shellcheck 釘版本：runner 內建的舊版抓不到新規則（例：SC2337），本機與 CI 結果會不一致。
+      # 升級時改下面兩個值；SHA-256 取自官方 GitHub Release 該檔的 digest。
+      - name: 安裝固定版本 shellcheck
+        env:
+          SC_VERSION: v0.12.0
+          SC_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
         run: |
-          command -v shellcheck >/dev/null || { sudo apt-get update && sudo apt-get install -y shellcheck; }
+          curl -fsSL -o "${RUNNER_TEMP}/sc.tar.xz" "https://github.com/koalaman/shellcheck/releases/download/${SC_VERSION}/shellcheck-${SC_VERSION}.linux.x86_64.tar.xz"
+          echo "${SC_SHA256}  ${RUNNER_TEMP}/sc.tar.xz" | sha256sum -c -
+          tar -xJf "${RUNNER_TEMP}/sc.tar.xz" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/shellcheck-${SC_VERSION}" >> "${GITHUB_PATH}"
+      - name: 確認工具
+        run: |
           command -v jq >/dev/null || { sudo apt-get update && sudo apt-get install -y jq; }
           shellcheck --version | head -2
       - name: shellcheck
         run: shellcheck -S warning -x -P SCRIPTDIR bootstrap.sh hooks/*.sh tools/*.sh tests/*.sh
       - name: bash-guard 回歸測試
         run: bash tests/run-bash-guard-tests.sh
+      - name: hooks 回歸測試（HANDOFF、需求卡、機密掃描）
+        run: bash tests/run-hook-tests.sh
       - name: bootstrap 冒煙測試（Linux bash 5）
         run: bash tests/run-bootstrap-smoke.sh
 
   # bootstrap 實際是在 macOS 內建 bash 3.2（/bin/bash）上跑的：只測 Linux 抓不到 3.2 的語法與 BSD 工具差異。
-  # 只跑冒煙測試這一步，控制 macOS runner 的用量。
+  # hooks 也是在 /bin/bash 3.2 上跑，一併測；其餘步驟只在 Linux 跑，控制 macOS runner 的用量。
   bootstrap-smoke-macos:
     runs-on: macos-latest
     steps:
@@ -41,3 +53,5 @@ jobs:
           command -v jq >/dev/null || brew install jq
       - name: bootstrap 冒煙測試（macOS /bin/bash 3.2）
         run: bash tests/run-bootstrap-smoke.sh
+      - name: hooks 回歸測試（macOS /bin/bash 3.2）
+        run: bash tests/run-hook-tests.sh

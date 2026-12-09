@@ -55,7 +55,9 @@ case "${event}" in
     prompt="$(printf '%s' "${prompt}" | sed -e 's/^[[:space:]]*//')"
     [ -n "${prompt}" ] || exit 0
     # slash command＝「/名稱」後接空白或結尾；/Users/x 這類以絕對路徑開頭的訊息不算
-    if printf '%s' "${prompt}" | head -n1 | grep -Eq '^/[A-Za-z][A-Za-z0-9:_-]*([[:space:]]|$)'; then
+    # 先用參數展開取第一行再比對、不經 pipe：pipefail 下 printf | head 遇到長訊息會被 SIGPIPE 中斷而誤判
+    first_line="${prompt%%$'\n'*}"
+    if [[ "${first_line}" =~ ^/[A-Za-z][A-Za-z0-9:_-]*([[:space:]]|$) ]]; then
       :
     else
       case "${prompt}" in

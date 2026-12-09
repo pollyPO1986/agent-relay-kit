@@ -4,7 +4,8 @@
 # 用途：「Yes, and don't ask again」會把允許規則寫進 settings 檔；指令裡若帶 token／密碼就跟著明文落檔
 #   （行為與處置的權威＝rules/KNOWN_ISSUES.md §1）。本腳本在開場掃「這個 session 可能寫到的」settings 檔，
 #   命中才印警告（plain-text stdout 會注入模型 context，由模型轉告使用者）；乾淨＝零輸出、不吃 token。
-# 掃描範圍：~/.claude/settings.json＋專案的 .claude/settings.json、.claude/settings.local.json。
+# 掃描範圍：~/.claude/settings.json＋專案的 .claude/settings.json、.claude/settings.local.json，
+#   以及 MCP 設定：~/.claude.json（local／user 範圍）、專案根目錄 .mcp.json（project 範圍）。
 #   專案 root 取主 checkout（官方：rule 存在 git repo root、經 worktree 解析回主 checkout）；
 #   不在 git repo＝改掃 cwd 下同名檔。全家目錄掃描成本高（~3 秒），不放 hook，改用 `--all` 手動跑。
 # 只報「檔案:行號＋類型」，**絕不印出命中內容**——警告本身不能把機密再帶進 context／transcript。
@@ -42,14 +43,19 @@ if [ "${mode}" = "hook" ]; then
       project_root="$(dirname "${common_dir}")"
     fi
   fi
+  # MCP 伺服器設定也會落明文 token（`claude mcp add --header "Authorization: Bearer …"`、`--env KEY=…`）：
+  # local／user 範圍存 ~/.claude.json，project 範圍存專案根目錄 .mcp.json（官方 MCP 文件 installation scopes）
   files="${HOME}/.claude/settings.json
+${HOME}/.claude.json
 ${project_root}/.claude/settings.json
-${project_root}/.claude/settings.local.json"
+${project_root}/.claude/settings.local.json
+${project_root}/.mcp.json"
 else
   # `|| true` 放在 $() 裡：macOS 受保護目錄（Library/Group Containers 等）會讓 find 回 1，
   # 若放外面用 `|| files=""` 會把已找到的結果一起清空（實測踩到）
   # 連 bootstrap／手動改 settings 前留下的備份（settings*.json.bak-*）一起掃：機密常跟著備份留在磁碟上
-  files="$(/usr/bin/find "${HOME}" -maxdepth 5 \( -path '*/.claude/settings*.json' -o -path '*/.claude/settings*.json.bak-*' \) -not -path '*/node_modules/*' 2>/dev/null || true)"
+  files="$(/usr/bin/find "${HOME}" -maxdepth 5 \( -path '*/.claude/settings*.json' -o -path '*/.claude/settings*.json.bak-*' -o -name '.mcp.json' \) -not -path '*/node_modules/*' 2>/dev/null || true)
+${HOME}/.claude.json"
 fi
 
 # 類型標籤|ERE 正則。新增類型照同格式加一行；先用正反樣本實測（hooks/README.md §7 離線測試）。
@@ -92,7 +98,7 @@ EOF
 
 if [ -z "${hits}" ]; then
   # hook 模式乾淨＝零輸出（不吃 token）；--all 給人看，要有結論行
-  [ "${mode}" = "all" ] && printf '✅ 機密掃描：%s 個 settings 檔，零命中\n' "${scanned}"
+  [ "${mode}" = "all" ] && printf '✅ 機密掃描：%s 個設定檔，零命中\n' "${scanned}"
   exit 0
 fi
 

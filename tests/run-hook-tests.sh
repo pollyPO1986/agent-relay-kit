@@ -1,0 +1,164 @@
+#!/bin/bash
+# run-hook-tests.sh — hooks 回歸測試：HANDOFF 三支（autosnapshot／remind／locate）、需求卡 hook、開場機密掃描。
+# 用法：bash tests/run-hook-tests.sh（repo 根目錄或任何位置皆可）。全部符合＝exit 0；有不符＝列出並 exit 1。
+# 全在暫存目錄裡跑：HOME 換成假的、專案與筆記目錄都是暫存的，不碰真的 ~/.claude、個人層與筆記。
+# 依賴 jq、git、perl（hook 本身也要）。bash 3.2 相容。CI：.github/workflows/shell-checks.yml。
+# bash-guard 的案例另住 tests/bash-guard-cases.tsv（tests/run-bash-guard-tests.sh）；bootstrap 見 tests/run-bootstrap-smoke.sh。
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HOOKS="${ROOT}/hooks"
+# hook 用哪個 bash 執行：預設 /bin/bash（macOS 上就是內建 3.2，跟實際 hook 執行環境一致）；HOOK_BASH=… 可換
+HOOK_BASH="${HOOK_BASH:-/bin/bash}"
+for tool in jq git perl; do
+  command -v "${tool}" >/dev/null 2>&1 || { echo "❌ 需要 ${tool}" >&2; exit 1; }
+done
+
+T="$(mktemp -d)"
+trap 'rm -rf "${T}"' EXIT
+
+total=0
+fail=0
+ok() { total=$((total + 1)); }
+bad() { total=$((total + 1)); fail=$((fail + 1)); printf '❌ %s\n' "$1"; }
+check() { local desc="$1"; shift; if "$@"; then ok; else bad "${desc}"; fi; }
+has() { [[ "$1" == *"$2"* ]]; }
+lacks() { [[ "$1" != *"$2"* ]]; }
+
+C="${T}/case"
+H="${C}/notes/HANDOFF.md"
+SID="abcdef1234567890"
+
+# 每個案例前重建 sandbox：假 HOME＋個人層、專案 git repo（CLAUDE.md 掛個人層）、筆記目錄＋HANDOFF
+setup() {
+  rm -rf "${C}"
+  mkdir -p "${C}/home/.claude/personal" "${C}/proj" "${C}/notes"
+  git -C "${C}/proj" init -q
+  printf '# test\n@~/.claude/personal/proj.md\n' > "${C}/proj/CLAUDE.md"
+  printf 'setup:notes_dir=%s\n' "${C}/notes" > "${C}/home/.claude/personal/proj.md"
+  cat > "${H}" <<'EOF'
+# HANDOFF
+<!-- handoff:manual:start -->
+人工段內容
+<!-- handoff:manual:end -->
+
+## ⚙️ 自動快照
+<!-- handoff:auto:start -->
+舊快照
+<!-- handoff:auto:end -->
+尾巴
+EOF
+}
+
+# $1＝compact_summary
+snap() {
+  jq -nc --arg c "${C}/proj" --arg s "$1" --arg i "${SID}" \
+    '{cwd:$c,trigger:"manual",session_id:$i,compact_summary:$s}' \
+    | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/handoff-autosnapshot.sh"
+}
+remind() {
+  jq -nc --arg c "${C}/proj" --arg i "${SID}" '{source:"compact",cwd:$c,session_id:$i}' \
+    | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/handoff-remind.sh"
+}
+marker_count() { grep -c "^<!-- handoff:auto:$1 -->\$" "${H}"; }
+file_mode() { perl -e 'printf "%o", (stat $ARGV[0])[2] & 07777' "$1"; }
+
+# ── handoff-autosnapshot：正常寫入
+setup
+snap '新摘要第一行'; code=$?
+body="$(cat "${H}")"
+check "autosnapshot 正常：exit 0" [ "${code}" -eq 0 ]
+check "autosnapshot 正常：寫入新摘要" has "${body}" '新摘要第一行'
+check "autosnapshot 正常：舊快照被覆蓋" lacks "${body}" '舊快照'
+check "autosnapshot 正常：檔頭含 trigger 與 session 前 8 碼" has "${body}" '・trigger=manual・session=abcdef12'
+check "autosnapshot 正常：人工段不動" has "${body}" $'<!-- handoff:manual:start -->\n人工段內容\n<!-- handoff:manual:end -->'
+check "autosnapshot 正常：auto 段以外不動" has "${body}" $'<!-- handoff:auto:end -->\n尾巴'
+check "autosnapshot 正常：auto 標記仍各 1 個" [ "$(marker_count start)$(marker_count end)" = "11" ]
+
+# ── 標記缺一個＝不動檔
+setup
+grep -v '^<!-- handoff:auto:end -->$' "${H}" > "${H}.new" && mv "${H}.new" "${H}"
+cp "${H}" "${C}/before"
+snap '不該寫入'
+check "標記缺一個：檔案原樣" cmp -s "${H}" "${C}/before"
+
+# ── 摘要裡含 handoff 標記＝改寫成 handoff-quoted，標記計數不變
+setup
+snap $'討論 hook 時引用了\n<!-- handoff:auto:end -->\n這行'
+body="$(cat "${H}")"
+check "摘要含標記：改寫成 handoff-quoted" has "${body}" '<!-- handoff-quoted:auto:end -->'
+check "摘要含標記：auto 標記仍各 1 個" [ "$(marker_count start)$(marker_count end)" = "11" ]
+snap '第二次快照'
+check "摘要含標記：下一次快照仍能寫入" has "$(cat "${H}")" '第二次快照'
+
+# ── HANDOFF 是 symlink＝寫到連結目標，連結保留
+setup
+mv "${H}" "${C}/notes/real.md" && ln -s "${C}/notes/real.md" "${H}"
+snap 'symlink 摘要'
+check "symlink：HANDOFF.md 仍是連結" [ -L "${H}" ]
+check "symlink：連結目標已更新" has "$(cat "${C}/notes/real.md")" 'symlink 摘要'
+
+# ── 權限保留（mktemp 預設 600，不能把 HANDOFF 權限改掉）
+setup
+chmod 640 "${H}"
+snap '權限摘要'
+check "權限：寫入後仍是 640" [ "$(file_mode "${H}")" = "640" ]
+
+# ── 摘要為空＝不動檔
+setup
+cp "${H}" "${C}/before"
+snap ''
+check "摘要為空：檔案原樣" cmp -s "${H}" "${C}/before"
+
+# ── notes_dir=TODO＝找不到 HANDOFF，不動檔、exit 0
+setup
+printf 'setup:notes_dir=TODO\n' > "${C}/home/.claude/personal/proj.md"
+cp "${H}" "${C}/before"
+snap '不該寫入'; code=$?
+check "notes_dir=TODO：exit 0" [ "${code}" -eq 0 ]
+check "notes_dir=TODO：檔案原樣" cmp -s "${H}" "${C}/before"
+
+# ── handoff-remind：提醒句含 HANDOFF 路徑與本窗 session；找不到＝零輸出
+setup
+out="$(remind)"
+check "remind：提到 HANDOFF 路徑" has "${out}" "${H}"
+check "remind：要求核對本窗 session" has "${out}" 'session= 是否為本窗的 abcdef12'
+printf 'setup:notes_dir=TODO\n' > "${C}/home/.claude/personal/proj.md"
+out="$(remind)"
+check "remind：找不到 HANDOFF 時零輸出" [ -z "${out}" ]
+
+# ── 需求卡 hook：slash command 不印需求卡（含第一行之後接很長的內容，舊版 pipe 寫法會誤判）
+card() {
+  jq -nc --arg p "$1" '{hook_event_name:"UserPromptSubmit",prompt:$p}' | "${HOOK_BASH}" "${HOOKS}/task-card-session.sh" 2>/dev/null
+}
+long="$(head -c 300000 /dev/zero | tr '\0' 'x')"
+misfire=0
+for _ in 1 2 3 4 5; do
+  has "$(card $'/ko 參數\n'"${long}")" '需求卡' && misfire=$((misfire + 1))
+done
+check "需求卡：/ko 後接長內容 5 次都不誤印（實際誤印 ${misfire} 次）" [ "${misfire}" -eq 0 ]
+check "需求卡：/ko 不印" lacks "$(card '/ko')" '需求卡'
+check "需求卡：開始派工 不印" lacks "$(card '開始派工')" '需求卡'
+check "需求卡：一般任務會印" has "$(card '幫我改一個檔')" '需求卡'
+check "需求卡：絕對路徑開頭不算 slash command" has "$(card '/Users/x 看一下')" '需求卡'
+
+# ── 開場機密掃描：MCP 設定檔（~/.claude.json、專案 .mcp.json）也要掃，且不印出命中內容
+setup
+# 假 token 在執行時組出來，避免這支測試檔本身被機密掃描工具當成真 token
+fake="gh""p_$(head -c 36 /dev/zero | tr '\0' 'a')"
+printf '{"mcpServers":{"x":{"headers":{"Authorization":"token %s"}}}}\n' "${fake}" > "${C}/home/.claude.json"
+printf '{"mcpServers":{"y":{"env":{"T":"%s"}}}}\n' "${fake}" > "${C}/proj/.mcp.json"
+out="$(jq -nc --arg c "${C}/proj" '{source:"startup",cwd:$c}' | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/secret-scan-session.sh")"
+check "機密掃描：掃到 ~/.claude.json" has "${out}" '.claude.json'
+check "機密掃描：掃到專案 .mcp.json" has "${out}" '.mcp.json'
+check "機密掃描：不印出 token 內容" lacks "${out}" "${fake}"
+rm -f "${C}/home/.claude.json" "${C}/proj/.mcp.json"
+out="$(jq -nc --arg c "${C}/proj" '{source:"startup",cwd:$c}' | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/secret-scan-session.sh")"
+check "機密掃描：乾淨時零輸出" [ -z "${out}" ]
+
+if [ "${fail}" -eq 0 ]; then
+  echo "✅ hooks：${total} 項斷言全部符合"
+  exit 0
+fi
+echo "❌ hooks：${total} 項斷言中 ${fail} 項不符"
+exit 1

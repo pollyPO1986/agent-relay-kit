@@ -67,8 +67,9 @@ expect_link() {  # <連結> <預期目標>：是 symlink、指向預期目標、
 }
 expect_real_file() { if [ -f "$1" ] && [ ! -L "$1" ]; then ok; else bad "$1 應是真檔"; fi; }
 expect_absent() { if [ ! -e "$1" ] && [ ! -L "$1" ]; then ok; else bad "$1 應不存在"; fi; }
-expect_out() { if printf '%s' "${OUT}" | grep -qF -- "$1"; then ok; else bad "輸出應含「$1」"; fi; }
-expect_no_out() { if printf '%s' "${OUT}" | grep -qF -- "$1"; then bad "輸出不應含「$1」"; else ok; fi; }
+# 用字串比對、不經 pipe：pipefail 下 printf | grep -q 會因 SIGPIPE 有競態（SC2337）
+expect_out() { if [[ "${OUT}" == *"$1"* ]]; then ok; else bad "輸出應含「$1」"; fi; }
+expect_no_out() { if [[ "${OUT}" == *"$1"* ]]; then bad "輸出不應含「$1」"; else ok; fi; }
 count_bak() { find "${C}" -name '*.bak-*' 2>/dev/null | wc -l | tr -d ' '; }
 has_match() { [ -n "$(find "$1" -maxdepth 1 -name "$2" -print 2>/dev/null | head -1)" ]; }  # <目錄> <glob>：該層有符合的檔名
 
