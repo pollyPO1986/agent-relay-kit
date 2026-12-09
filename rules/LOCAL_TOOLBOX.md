@@ -26,10 +26,17 @@
 - **寫檔路由**（改檔時依序選，前一級做得到就不往下）：
   1. **單檔修改：內建 Edit／Write**（首選）——有 diff 顯示、走權限審核。
   2. **結構化設定檔（YAML／JSON）：`yq -i`／`jq`**——`jq` 沒有就地寫入，輸出到暫存檔再 `mv` 回原檔：`jq '.a=1' x.json > x.json.tmp && mv x.json.tmp x.json`。`yq` 改 YAML 後空行與縮排是否保留、能否輸出 TOML：未實測，改完用 `git diff` 確認。
-  3. **純文字／regex 批次替換（多檔）：`sd`**——先 `sd -p` 預覽，確認後拿掉 `-p` 套用。
+  3. **純文字／regex 批次替換（多檔、單行）：`sd`**——只做單行替換；多行替換用第 1 級的 Edit。下面幾條都實測過。
+     - **預設逐行比對**：搜尋字串含換行時，不加 `-A`（`--across`）就比對不到，而且結束碼 0、沒有輸出、檔案不變。真的要用 `sd` 跨行才加 `-A`。
+     - **預設加 `-F`**（字面字串，不當 regex），真的需要 regex 才拿掉。不加 `-F` 會靜默改壞的兩種情況：①替換字串裡的 `$5`、`$HOME`、`${var}` 被當成擷取群組，變成空字串 ②搜尋字串首尾是 `|`（例：markdown 表格列）時，空的分支會比對到每個空字串，整個檔被塞滿替換字串。
+     - 搜尋字串以 `-` 開頭（例：markdown 清單）要在前面加 `--`，否則被當成選項，報錯、結束碼 2。
+     - `-F` 模式下 `\n` 是字面兩個字元；要比對換行就在引號裡放真的換行（並加 `-A`）。
+     - **改完一定確認有改到**：用 `git diff --stat` 或 `rg -c -F -- '<新字串>' <檔>`。不能看 `-p` 有沒有輸出：沒比對到時，`-p` 也照樣印出整個原檔。
+     - 先確認比對得到才替換的寫法：`rg -qF -- '<舊字串>' a.md && sd -F -- '<舊字串>' '<新字串>' a.md`（`rg` 沒比對到時結束碼 1，後面的 `sd` 不會跑）。
      - `-p` 印的是替換後全文（多檔以 `----- FILE <檔名> -----` 分段），不是 diff；檔案多時改在 git 工作樹內直接套用，再用 `git diff` 檢查。
-     - 字面字串加 `-F`（不當 regex）。擷取群組後面緊接字元要寫 `${1}x`；寫 `$1x` 會報 ambiguous 錯誤、不替換。
-     - ✅ `sd -p 'http://old\.example\.com' 'https://new.example.com' a.md b.md`
+     - 用 regex 時，擷取群組後面緊接字元要寫 `${1}x`；寫 `$1x` 會報 ambiguous 錯誤、不替換。
+     - 版本：逐行預設從上游 v1.1.0 起（v1.1.0 的 README 已寫明；CHANGELOG 仍把這項變更 #328 列在 Unreleased），說「預設跨行」的舊文章不適用。`sd -V` 印的版本不準：v1.1.0 標籤的 `Cargo.toml` 還寫 `1.0.0`。要查實裝版本用 `brew info sd`。
+     - ✅ `sd -F -p 'http://old.example.com' 'https://new.example.com' a.md b.md`（預覽）→ 拿掉 `-p` 套用 → `git diff --stat` 確認
   4. **程式碼結構重構（TS／JS）：`ast-grep`**——不加 `-U` 只印 diff（＝預覽），確認後加 `-U` 套用。指令寫全名 `ast-grep`，不用別名 `sg`（Linux 上 `sg` 是另一個系統指令）。
      - ✅ `ast-grep run -p 'foo($A, $B)' -r 'bar($B, $A)' -l ts src/`
      - ⚠️ `.vue` 單檔元件預設掃不到（`-l ts`／`-l html` 對 `.vue` 皆零命中）；要支援需另設 ast-grep 專案設定，未實測。Vue 檔改用 Edit。
@@ -39,7 +46,24 @@
   - 讀寫同一檔的重導向：shell 先清空目標檔才執行指令，結果是空檔。❌ `jq '.a=1' x.json > x.json` ✅ 寫暫存檔再 `mv`（見寫檔路由第 2 級）。
   - Python 一行式改檔：已由上方 Python 條禁止，不另立。
   - 輔助網：同一支 PreToolUse hook（`hooks/bash-guard.sh`）會 deny `sed -i`、`perl -i`（含複合指令、`xargs`、`find -exec`、`bash -c`）；`node -e`、讀寫同一檔的重導向攔不到。已知誤擋與漏擋見 `hooks/README.md` §8。第一道防線仍是本禁令。
-- macOS 內建 POSIX 工具（sed／awk／grep／find…）與 zsh 內建不受本檔限制，直接用；例外＝上方「禁止的改檔方式」（`sed -i` 等）。
+- macOS 內建 POSIX 工具（sed／awk／grep／find…）與 zsh 內建不受本檔限制，直接用；例外＝上方「禁止的改檔方式」（`sed -i` 等）。zsh 跟 bash 不同、又不報錯的寫法見 §2-1。
+
+### 2-1. Bash 工具的 shell 不一定是 bash
+
+- **事實**：Bash 工具跑的是使用者的登入 shell。官方 env-vars 文件 `CLAUDE_CODE_SHELL` 條：「Auto-detection uses your `$SHELL` when it points to `bash` or `zsh`」。作者機器上是 zsh 5.9。查自己的機器：`echo "zsh=$ZSH_VERSION bash=$BASH_VERSION"`。臨時指令照這個 shell 的行為寫；腳本檔有 `#!/bin/bash` 開頭、或用 `bash <檔>` 跑的才是 bash。
+- **硬規則**：清單一律放陣列（`arr=(a.md b.md)`，用 `"${arr[@]}"`），或一行一個配 `while IFS= read -r f; do …; done <<< "$list"`。不要靠沒加引號的變數自動拆字。這兩種寫法在 zsh 與 bash 3.2 都能跑。
+- **不要一律包 `bash -c`**：macOS 的 `bash` 是內建 3.2（沒有 `mapfile`，`**` 只比一層），而且拿不到 Bash 工具 shell 快照裡的 nvm 與別名。
+- **網址、參數裡有 `?`、`*`、`[` 要加引號**：zsh 會當成萬用字元，比對不到就報錯，整條指令不跑（見下表最後一列）。❌ `curl https://api.example.com/x?page=2` ✅ `curl 'https://api.example.com/x?page=2'`
+- 對照表：只收「不報錯、結果靜默出錯」的情況，會直接報錯的不收。下表 zsh 那欄都在 zsh 5.9 實測過。
+
+| 寫法 | bash | zsh（靜默出錯） | 兩邊都對的寫法 |
+| --- | --- | --- | --- |
+| `files="a.md b.md"; for f in $files` | 拆成 2 個 | 只跑 1 次，`$f` 是整串；`rg x $files`、`shellcheck $files` 也把整串當成一個檔名 | 陣列配 `"${arr[@]}"`，或 `while IFS= read -r` |
+| `[[ $x =~ (re) ]]` 後讀 `${BASH_REMATCH[1]}` | 擷取結果 | 空的（結果在 `$match`） | `printf '%s' "$x" \| rg -o '<re>'`，或寫成 bash 腳本檔 |
+| 管線後讀 `${PIPESTATUS[@]}` | 各段結束碼 | 空的（在 `$pipestatus`） | `set -o pipefail` 後看 `$?`（任一段失敗就非 0，兩邊都支援） |
+| `echo "$s"`（`$s` 含 `\t`、`\n`） | 原樣印出 | 把反斜線解譯成 tab、換行，含跳脫字元的 JSON 被改壞 | `printf '%s\n' "$s"` |
+| `${arr[1]}` | 第 2 個元素（從 0 起算） | 第 1 個元素（從 1 起算） | `"${arr[@]}"` 整批處理，不寫死索引 |
+| `ls *.zzz; echo next`（沒有符合的檔） | 字串原樣保留，`echo next` 照跑 | 報 `no matches found`，同一行後面的指令全部不跑 | 先用 `find . -name '*.zzz'` 確認，或把萬用字元加引號交給工具處理 |
 
 ## 3. 白名單（實機盤點）
 
@@ -51,7 +75,7 @@
 | `jq` | macOS 內建（`/usr/bin`） | JSON 查詢與轉換 |
 | `yq` | brew | YAML 查詢與轉換 |
 | `dyff` | brew | YAML 結構化 diff（k8s manifest 比對） |
-| `sd` | brew | 純文字／regex 批次替換（§2 寫檔路由第 3 級；先 `-p` 預覽） |
+| `sd` | brew | 純文字／regex 批次替換，只做單行（§2 寫檔路由第 3 級；預設加 `-F`，改完用 `git diff --stat` 確認） |
 | `ast-grep` | brew | 依語法樹搜尋與改寫 TS／JS（§2 寫檔路由第 4 級；不加 `-U` 只預覽；`.vue` 預設不支援） |
 | `tree` | brew | 目錄樹輸出（文件／筆記用） |
 | `curl` | macOS 內建 | HTTP 請求、BFF endpoint 驗證 |
@@ -90,3 +114,4 @@
 | 2026-11-24 | 專案權威檔路徑不再寫死 `docs/front-end/rules/`：只寫檔名 `project-facts.md`／`review-checklist.md`，位置規則見 `MAINTENANCE_AND_LETTER.md` §一-2。 |
 | 2026-11-30 | 保鮮掃描修正：§2 Python 條的機器狀態改成「系統內建的 `python3`」（原寫的 brew python 已不在）。 |
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
+| 2026-12-09 | §2 寫檔路由第 3 級 `sd` 改寫：只做單行、預設逐行（跨行要 `-A`，沒比對到時結束碼 0 且不改檔）、預設加 `-F`（不加時 `$5` 變空、表格列塞滿檔案）、`-` 開頭加 `--`、改完用 `git diff --stat`／`rg -c` 確認（`-p` 沒比對到也印原檔）、`rg` 守門寫法、版本坑（v1.1.0 標籤 `Cargo.toml` 仍寫 1.0.0，CHANGELOG 把 #328 列在 Unreleased）；§3 `sd` 列同步。新增 §2-1「Bash 工具的 shell 不一定是 bash」（官方 env-vars `CLAUDE_CODE_SHELL`）：硬規則（清單用陣列或 `while IFS= read -r`）、不一律包 `bash -c`、萬用字元加引號、靜默出錯對照表 6 列。皆於暫存目錄實測（sd 1.1.0、zsh 5.9）。緣起：跨窗派工查證「sd 多行靜默不套用」「zsh 不拆變數清單」兩條踩坑。 |

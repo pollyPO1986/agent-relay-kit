@@ -71,7 +71,7 @@
   - 查法：`ls -l <專案>/.claude/settings.local.json` 有箭頭＝symlink，這條就適用。重驗機制：`strings "$(readlink -f "$(command -v claude)")" | grep -c SymlinkWriteRefusedError`，大於 0 代表這一版還有拒寫機制。
   - 相關：§1「settings 明文機密」條寫的「規則存到 git repo root 的 `settings.local.json`」，在 symlink 佈署的專案會落到本條的拒寫。
 - **agent-relay-kit 本身不要開 git
-  worktree**：佈署 symlink 以絕對路徑指向主 checkout，worktree 上的修改不會生效（改了沒反應的鬼打牆）。在主 checkout 裡切分支沒問題，但切出期間分支內容就是線上內容；什麼時候開分支見 repo `CLAUDE.md`「分支看大小分流」。
+  worktree**：佈署 symlink 以絕對路徑指向主 checkout，worktree 上的修改不會生效（改了沒反應的鬼打牆）。例外：以 `hooks/`、`tests/`、`tools/` 為主的工作反而要在 worktree 做（同批順帶改的說明文件一起在 worktree 改）。這幾類都有測試或能單獨執行，worktree 不生效正好讓半成品不影響線上；做法見 §4「hook 腳本有語法錯誤」條。在主 checkout 裡切分支沒問題，但切出期間分支內容就是線上內容；什麼時候開分支見 repo `CLAUDE.md`「分支看大小分流」。
 
 ## 4. Shell 腳本相關
 
@@ -79,11 +79,17 @@
   `「$PROJECT」`）會把該字元誤併進變數名，`set -u` 下炸 unbound
   variable（bootstrap.sh 實測）。腳本內變數一律寫
   `${VAR}`，尤其前後有中文時。
-- **hook 腳本有語法錯誤＝所有 session 的 Bash 全被擋**：bash 遇到語法錯誤會以 exit 2 結束（實測），而 Claude Code 把 PreToolUse hook 的 exit 2 當成「擋下這個工具呼叫」。hooks 經 symlink 即時生效，所以 `bash-guard.sh` 多一個錯字，**所有專案、所有視窗的每一條 Bash 指令**都會被擋，包括想拿來修它的那條。
-  - 預防：改 hook 腳本後、存檔生效前，先在副本上跑 `bash -n <檔>`（只檢查語法、不執行），再跑 `bash tests/run-bash-guard-tests.sh` 與 `bash tests/run-hook-tests.sh`。
-  - 救回：Edit／Write 工具不經過 Bash hook，直接用 Edit 改回；改不回就暫時從 `~/.claude/settings.json` 拿掉那個 hook 的 command，開新 session 生效。
-  - 同理：hook 透過 symlink 讀主 checkout，開分支改 hook 時，分支上的半成品立即對所有 session 生效（分支紀律見 agent-relay-kit `CLAUDE.md`「分支看大小分流」）。
+- **hook 腳本有語法錯誤＝所有 session 被擋（Bash 指令被擋，或連訊息都送不出去）**：bash 遇到語法錯誤會以 exit 2 結束（實測，`/bin/bash` 3.2）。腳本裡的 `set -e`、`trap 'exit 0' ERR` 都攔不到，因為語法錯誤發生在那幾行執行之前。hooks 經 symlink 即時生效，壞一個字就影響**所有專案、所有視窗**。exit 2 的後果看 hook 掛在哪個事件（官方 hooks 文件「Exit code 2 behavior per event」）：
+  - `PreToolUse`（`bash-guard.sh`）：「Blocks the tool call」→ 每一條 Bash 指令都被擋，包括想拿來修它的那條。
+  - `UserPromptSubmit`（`task-card-session.sh`）：「Blocks the prompt」→ 訊息送不出去，模型叫不動。
+  - `SessionStart`、`PostCompact`（`handoff-remind.sh`、`secret-scan-session.sh`、`handoff-autosnapshot.sh`）：「Shows stderr to user only」→ 不擋，但那支 hook 的功能失效。
+  - 危害看壞在哪裡：檔案剛好截斷在語法完整的地方時，腳本跑到一半就 exit 0，守門靜默失效、不擋（實測）。所以「沒被擋」不代表 hook 正常，要跑測試才知道。
+  - 預防（怎麼改 hook）：在 worktree 改。這是本 repo「不開 worktree」的例外（§3），範圍＝`hooks/`、`tests/`、`tools/`。建法照 `COLLABORATION_PROTOCOLS.md` §5。worktree 裡跑 `bash tests/run-bash-guard-tests.sh`、`bash tests/run-hook-tests.sh`、`bash tests/run-bootstrap-smoke.sh`（測試以相對路徑找 hook，測的是 worktree 那份；主 checkout 那份不受影響），三支全過才開 PR。合回並在主 checkout `git pull --ff-only` 之後才生效；生效後在真實 session 驗一次：送一則訊息（需求卡提醒有出現、訊息沒被擋）、跑一條 Bash 指令（沒被擋）。
+  - 不開 worktree 的小修（例：只改註解）：先在暫存副本改好、`bash -n <副本>`（只檢查語法、不執行）通過，再用一次 Write 覆蓋主 checkout 的檔，接著跑上面三支測試。不要在主 checkout 的檔上分好幾次 Edit：每次存檔都立即生效，中間狀態可能就是語法錯誤。
+  - 救回，看壞的是哪支：①只有 Bash 被擋（`bash-guard.sh`）：Edit／Write 工具不經過 Bash hook，叫模型用 Edit 改回 ②連訊息都送不出去（`task-card-session.sh`）：模型叫不動，只能由使用者自己用編輯器改回（還沒 commit 的話，也可以在終端機用 `git -C <本 repo> restore hooks/<檔>` 還原），或暫時從 `~/.claude/settings.json` 拿掉那條 command，再開新 session。
+  - 為什麼開分支擋不住：hook 透過 symlink 讀主 checkout 的實體檔，不認分支、也不管有沒有 commit。在主 checkout 開分支改 hook，半成品立即對所有 session 生效。
 - **`grep -r` 預設不跟隨 symlink**：對「底下全是 symlink」的目錄（例：工具建的快取連結層）用 Bash `grep -r`，命中恆為 0，是假的「查無」。要搜就改用 `grep -R`，或直接 grep 連結指向的真實路徑；Claude Code 的 Read／Grep 工具會跟隨 symlink，不受影響。
+- **Bash 工具的 shell 是登入 shell（作者機器是 zsh），不一定是 bash**：沒加引號的變數不拆字、`BASH_REMATCH`／`PIPESTATUS` 是空的、`echo` 解譯反斜線、萬用字元比對不到就整行不跑——都不報錯或不像錯誤。規則與對照表只住 `LOCAL_TOOLBOX.md` §2-1。
 
 ## 5. skills 相關
 
@@ -171,3 +177,4 @@
 | 2026-12-09 | 變更紀錄舊列措辭改中性：11-24 那列括號裡的專名類別改為「內部代碼」（公開前一次性例外）。 |
 | 2026-12-09 | §1「settings 明文機密」偵測範圍補 MCP 設定檔（`~/.claude.json`、專案 `.mcp.json`；官方 MCP 文件 installation scopes），手動全掃一併涵蓋。 |
 | 2026-12-09 | §4 新增「hook 腳本有語法錯誤＝所有 session 的 Bash 全被擋」：bash 語法錯誤 exit 2（實測）被當成擋下；預防（`bash -n`＋兩支測試）與救回（Edit 工具、暫時拿掉 hook）。 |
+| 2026-12-09 | §4「hook 腳本有語法錯誤」改寫：後果依事件分列（官方 hooks 文件 exit 2 表格：`UserPromptSubmit`＝訊息送不出去、`PreToolUse`＝Bash 全擋、`SessionStart`／`PostCompact`＝只顯示 stderr），補「截在語法完整處＝靜默失效」、`set -e`／`trap` 攔不到語法錯誤；預防改為在 worktree 改、三支測試全過才合回，小修走暫存副本＋`bash -n`＋一次 Write；救回分「只有 Bash 被擋」與「訊息送不出去（只能使用者手動修或拿掉 hook）」。§3 worktree 禁令加 `hooks/`、`tests/`、`tools/` 例外。§4 新增 zsh 指標條（全文住 `LOCAL_TOOLBOX.md` §2-1）。緣起：跨窗派工查證三條踩坑，原救法「用 Edit 改回」在需求卡 hook 壞掉時不成立。 |

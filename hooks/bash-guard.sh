@@ -16,6 +16,7 @@
 #   第一道防線仍是禁令本身。
 # 回歸測試：tests/bash-guard-cases.tsv＋tests/run-bash-guard-tests.sh（CI 會跑）；改正則先加案例再改。
 # 依賴 jq；jq 不在或 stdin 空＝放行（exit 0），不因 hook 壞掉卡住所有 Bash 指令。bash 3.2 相容。
+#   語法錯誤除外：bash 以 exit 2 結束＝擋下所有 Bash 指令。改本檔前先讀 rules/KNOWN_ISSUES.md §4「hook 腳本有語法錯誤」。
 
 command -v jq >/dev/null 2>&1 || exit 0
 input="$(cat)"
