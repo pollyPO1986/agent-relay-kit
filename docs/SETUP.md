@@ -95,11 +95,12 @@ export PERSONAL_SETTINGS_DIR="$HOME/<你的私人 repo>/projects"
 
 ### 第 1 步：安裝基本工具
 
-需要四樣：**Claude
-Code**（照官方指示安裝）、**git**、**jq**、**nvm**。後三樣若用 Homebrew：
+本制度需要三樣：**Claude
+Code**（照官方指示安裝）、**git**、**jq**。你的專案是 Node 專案的話，另裝 **nvm** 管 Node 版本（制度本身不需要）。用 Homebrew：
 
 ```bash
-brew install git jq nvm
+brew install git jq
+brew install nvm                 # 只有 Node 專案需要
 nvm install <該專案 node 版本>   # 版本看該專案的 project-facts.md
 ```
 
@@ -181,16 +182,17 @@ permissions.allow、permissions.ask、hooks 三項合併進 ~/.claude/settings.j
    `git commit`——終端機跳出權限詢問（inline 確認）＝commit 攔截生效。⚠️ 只攔「以 git
    commit 開頭」的指令，複合指令攔不到；不自動 commit 的第一道防線是協作協定本身。
 
-若第 3、4 項沒反應，依序檢查：①第 4 步的使用者層合併做了嗎、改完有重啟 session 嗎；②iTerm2
-Settings → Notifications 有開嗎；③其餘見 `rules/KNOWN_ISSUES.md`。
+若第 3、4 項沒反應，依序檢查：①第 4 步的使用者層合併做了嗎、改完有重啟 session 嗎；②用 iTerm2 的話，escape-sequence 通知要手動開（位置見 `rules/KNOWN_ISSUES.md` §2）；③其餘見 `rules/KNOWN_ISSUES.md`。
 
 **日常提醒**：每次用 `claude --worktree` 建新 worktree 後，重跑一次第 3 步的
 `bootstrap.sh`（把 CLI 生成的 settings 快照接回母本，維持設定單一資料源）。通知與 commit 攔截在使用者層、不受此影響；在 session 內可用
 `!` 前綴直接跑：
 
 ```bash
-! <agent-relay-kit 路徑>/bootstrap.sh my-app
+! <agent-relay-kit 路徑>/bootstrap.sh my-app <專案主 repo 路徑>
 ```
+
+路徑只有在「有個人層母本目錄、而且這個專案已經收編進去」時可以省略；範本模式（沒有母本目錄）省略路徑會直接報錯退出。
 
 ## 日常使用時機：何時跑 `bootstrap.sh`？何時下 `/setup`、`/ko`、`/audit-workflow`？
 
@@ -207,7 +209,7 @@ Settings → Notifications 有開嗎；③其餘見 `rules/KNOWN_ISSUES.md`。
 - ✅ **新電腦建置**（SOP 第 3 步）——第一次接上所有 symlink。
 - ✅ **每次 `claude --worktree`
   建了新 worktree 之後**——把 CLI 生成的 settings 快照接回母本（session 內可用
-  `! <agent-relay-kit 路徑>/bootstrap.sh <專案名>` 直接跑）。
+  `! <agent-relay-kit 路徑>/bootstrap.sh <專案名> <專案主 repo 路徑>` 直接跑；省略路徑的條件同上）。
 - ✅
   **agent-relay-kit 資料夾搬了位置／改了名**之後——symlink 是絕對路徑，搬家就斷，要重接。
 - ✅
@@ -250,7 +252,7 @@ Settings → Notifications 有開嗎；③其餘見 `rules/KNOWN_ISSUES.md`。
 
 **`tools/checkDocRefs.mjs`——文件引用機械檢查**
 
-- 用途：掃文件裡的檔案路徑、`npm run` script 名、主 repo `CLAUDE.md` 寫的套件版本，找出「文件說有、實際沒有」的地方。只找機械可驗的錯；內容過期、雙源這類語意問題交給 `/audit-workflow`。
+- 用途：掃文件裡的檔案路徑、`npm run` script 名、主 repo `CLAUDE.md` 寫的套件版本，以及本 repo 文件裡「`X.md` §N」的章節引用，找出「文件說有、實際沒有」的地方。只找機械可驗的錯；內容過期、雙源這類語意問題交給 `/audit-workflow`。
 - 最短指令（在本 repo 根目錄）：`node tools/checkDocRefs.mjs --repo <專案主 checkout> --workflow .`
 - 只檢查本 repo 自己（不需要專案）：`node tools/checkDocRefs.mjs --workflow .`；本 repo 的 GitHub Actions（`.github/workflows/doc-refs.yml`）在每個 PR 與 push 到 master 時跑的就是這一條。
 - ✅ 什麼時候跑：跑 `/audit-workflow` 前先快篩一次（skill 本身也會跑）；大量改名、搬檔之後。

@@ -39,7 +39,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 
 ## 4. 跟其他機制的關係
 
-- **跟自動壓縮開關**：使用者層 `autoCompactEnabled: false` 只擋自動觸發，手動 `/compact` 仍會觸發這兩支；若日後設定漂了、自動壓縮又開了，它們就是安全網。
+- **跟自動壓縮開關**：Claude Code 預設會自動壓縮；如果你在使用者層設了 `autoCompactEnabled: false`（作者的設定），它只擋自動觸發，手動 `/compact` 仍會觸發這兩支；若日後設定漂了、自動壓縮又開了，它們就是安全網。
 - **跟 `/ko` 與 40 行上限**：自動快照段是機器寫的，**不算在人工段 40 行內**、也不取代人工段。它是「壓縮當下的現場紀錄」，人工段才是收尾時整理過的版本；`/ko` 讀 HANDOFF 時人工段優先、自動快照段次之。
 - **跟多 session**：hook 只寫自動快照段、不碰人工段與戳記，所以不受協定 §5-1「落帳 session」限制；兩個 session 都壓縮時，自動快照段只留最後一份——這是可接受的，它本來就是點時快照。
 
@@ -136,3 +136,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-04 | 技術審查修正：§8 bash-guard 指令位置補 `then`／`do`／`else`／`time`／`!`／`{`／`nohup`／`timeout`／`VAR=值` 前綴，python 認版本尾碼，sed 認 `-I` 並加開關邊界，新增 git force push 攔截；**回歸測試改留 repo**（`tests/bash-guard-cases.tsv` 70 案＋CI `shell-checks`，推翻 2026-11-18「測試檔不留 repo」的決定——正則一改再改，沒有回歸保護容易改壞，使用者同意）。§1～§5 自動快照：標記改成必須獨佔一行（替換與計數同一判準）、摘要內的標記改寫成 `handoff-quoted`、寫入時保留 symlink 與原權限、主 checkout 路徑含空白也能定位、測試變數改成要加 `HANDOFF_TEST_MODE=1`。§6 slash command 判斷不再把 `/Users/…` 路徑開頭的訊息當指令。§7 機密掃描加 6 類（GitLab、Google API key、`curl -u`、`PGPASSWORD`、通用 KEY／TOKEN 變數、`--token` 參數），`--all` 連 `settings*.json.bak-*` 一起掃。 |
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
 | 2026-12-09 | 技術審查修正（第 1 批）：§8 bash-guard 補擋 8 種繞過（`/usr/bin/env python3`、`bash -lc "…"`、`sudo -u 使用者`、GNU sed 黏備份尾碼的 `-ibak`／`-i~`／`-i_old`、`git push --mirror`、加引號的 `+refspec`），已知誤擋補「sed 參數裡以 -i 開頭的檔名」；§7 機密掃描範圍加 MCP 設定（`~/.claude.json`、專案 `.mcp.json`）；HANDOFF 提醒句要求核對自動快照的 `session=`；需求卡 hook 修長訊息誤判（pipe 遇 SIGPIPE）；新增 `tests/run-hook-tests.sh`（HANDOFF、需求卡、機密掃描 29 項斷言，CI 在 Linux 與 macOS bash 3.2 各跑一次）。 |
+| 2026-12-09 | 技術審查修正（第 2 批）：`task-card.md` 加唯一例外「唯讀任務＋使用者已寫明完成條件→直接做、回報開頭補卡」並指向 JUDGMENT_RUBRICS §3-1 的三道關先後；§4 自動壓縮那條註明 Claude Code 預設會自動壓縮、`autoCompactEnabled: false` 是作者的設定；`handoff-autosnapshot.sh` 檔頭的寫入格式權威改指本檔 §3。 |

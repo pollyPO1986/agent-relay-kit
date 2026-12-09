@@ -25,14 +25,14 @@ agent-relay-kit/
 ├── .github/ISSUE_TEMPLATE/         ← Issue 表單：只有「問題回報」一種（中英並列），關閉空白 Issue
 ├── .markdownlint-cli2.jsonc        ← 上面那道格式檢查的規則開關（每條關掉的規則都寫了理由）；只給 CI 用、不佈署到專案
 ├── templates/                      ← 個人層範本（PERSONAL_GLOBAL／PERSONAL_PROJECT；沒有個人層母本目錄時 bootstrap 從這裡複製真檔）＋ HANDOFF 範本（`/setup` 建換窗檔用）
-├── hooks/                          ← hooks 腳本（筆記模組：PostCompact 寫 HANDOFF 自動快照、SessionStart(compact) 提醒先讀 HANDOFF；需求卡：SessionStart／UserPromptSubmit 注入 task-card；機密掃描：SessionStart 掃 settings 明文機密；指令守門：PreToolUse 攔 sed -i 與裸呼叫 python；由 user-settings-fragment.json 以 $HOME/.claude/agent-relay-hooks/<腳本> 這個固定入口掛載）
+├── hooks/                          ← hooks 腳本（筆記模組：PostCompact 寫 HANDOFF 自動快照、SessionStart(compact) 提醒先讀 HANDOFF；需求卡：SessionStart／UserPromptSubmit 注入 task-card；機密掃描：SessionStart 掃 settings 與 MCP 設定的明文機密；指令守門：PreToolUse 攔 sed -i、perl -i、裸呼叫 python 與 git force push；由 user-settings-fragment.json 以 $HOME/.claude/agent-relay-hooks/<腳本> 這個固定入口掛載）
 ├── tools/                          ← 個人工具（checkDocRefs.mjs 文件引用機械檢查、checkReadmeSync.mjs 兩語系 README 結構比對、token-usage.sh 用量盤點；零依賴）
 ├── tests/                          ← 回歸測試：bash-guard（bash-guard-cases.tsv＋run-bash-guard-tests.sh）、bootstrap 冒煙測試（run-bootstrap-smoke.sh，全在暫存目錄跑）；CI 的 shell-checks 會跑；不佈署
 ├── docs/                           ← 安裝佈署說明、設計說明、PR 範本（給人看；非制度檔、不佈署、不進 symlink）
 │   ├── SETUP.md                    ← 安裝、佈署模型、個人層母本目錄、新機建置、日常使用時機、接入新專案
 │   ├── CONCEPTS.md                 ← 本檔：設計、名詞、流程重點、筆記 profile、可攜性
 │   ├── CLAUDE_CODE_MECHANICS.md    ← Claude Code 可組裝零件原理（五種零件的載入時機／context 成本／規則位階；動制度檔前的前置知識）
-│   ├── PORTABILITY_PLAYBOOK.md     ← 可攜性手冊（新機／新專案佈署走法）
+│   ├── PORTABILITY_PLAYBOOK.md     ← 可攜性手冊（遷移到其他 LLM 工具：先標出綁定 Claude Code 的段落，再照標記改寫）
 │   ├── RELEASING.md                ← 版號判準（「不動手會不會壞」四類）、發版步驟、Release 升級須知格式
 │   └── PULL_REQUEST_TEMPLATE.md    ← GitHub 開 PR 時自動帶入的內文範本
 ├── skills/                         ← 使用者層自訂 skills 母本（佈署到 ~/.claude/skills/，跨專案、所有 worktree 生效）
@@ -87,7 +87,7 @@ agent-relay-kit/
    是契約——列出制度對筆記的八項需求，以及任何結構都要守的不變式。目錄長什麼樣、骨架怎麼建、收尾搬什麼，
    由專案選用的筆記 profile 回答（內建 `skills/notes-lite`、`skills/notes-topics`）；換窗一律住 `HANDOFF.md`。
    **單一居所原則**：一個待辦項同一時間只住一檔。新專案由 `/setup` 照該檔 §4-1 接入。
-2. **狀態單源**：進度狀態（✅🟢🔒／待 merge／未 commit）只住待辦檔；其他筆記檔要麼寫「狀態見待辦檔」、要麼標日期當點時快照（可過期）。收尾多一步「同步掃描」：用本次任務關鍵字 grep 筆記目錄、逐提及處核銷。誤區：別把 ✅ 進度抄進 decisions／plan 檔——那就是製造第二份會過期的狀態。權威：
+2. **狀態單源**：進度狀態（✅🟢🔒／待 merge／未 commit）只住「狀態權威檔」（專案筆記 profile 契約第 2 欄，例 notes-lite 是 `HANDOFF.md` 的待辦段）；其他筆記檔要麼寫「狀態見待辦檔」、要麼標日期當點時快照（可過期）。收尾多一步「同步掃描」：用本次任務關鍵字 grep 筆記目錄、逐提及處核銷。誤區：別把 ✅ 進度抄進 decisions／plan 檔——那就是製造第二份會過期的狀態。權威：
    `rules/COLLABORATION_PROTOCOLS.md` §1 規則 2。
 3. **註解可核銷化**：唯一判準＝「這行註解在合併三個月後，對下一個讀 code 的人還有用嗎」；對 reviewer／指揮官說的話（依規範、修正了、待確認）一律放回報、不放 code。權威：
    `rules/CODING_STYLE.md`
@@ -133,7 +133,7 @@ agent-relay-kit/
 2. 到專案開 session 打 `/setup`，它掃所有 `notes-*` skill 列成選項，選了就寫進專案層 `setup:notes_profile=notes-<自己取名>`。
 3. 之後 `/setup` 照這支 skill 的骨架建檔、指揮官落帳照它的目的地寫、收尾照它的歸檔動作做、`/audit-workflow` 照它的範圍掃。`rules/`、`/ko`、`SESSION_LOOP.md` 全部不用動。
 
-**擴充的邊界**（刻意的限制）：profile 只能填契約的答案、不能改題目——四類候選不能變五類、`HANDOFF.md` 不能換名字、`/ko` 的行為不隨 profile 變。換 profile 只改「東西寫去哪」，不改「迴圈怎麼跑」；要改題目＝改核心，走 🔴 流程。
+**擴充的邊界**（刻意的限制）：profile 只能填契約的答案、不能改題目——四類候選不能變五類、`HANDOFF.md` 不能換名字、`/ko` 的行為不隨 profile 變。換 profile 只改「東西寫去哪」，不改「迴圈怎麼跑」；要改題目＝改核心制度的判準，走 `rules/MAINTENANCE_AND_LETTER.md` §一 🟡（先提案再改）。
 
 ## 這套制度能帶去別的 AI 工具嗎？（可攜性三層）
 

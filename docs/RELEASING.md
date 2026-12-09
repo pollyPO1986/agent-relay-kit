@@ -60,7 +60,21 @@
 3. **逐個 PR 分類，決定版號**：照 §1 的表格。PR 說明裡「會影響已安裝的使用者嗎」那題是作者
    當時的判斷，發版時要再核一次。
 4. **寫升級須知**：存成暫存檔（不要放進 repo），格式見 §3。
-5. **建草稿 Release**：tag 不存在時，`gh` 會用 master 最新狀態自動建立。`--notes` 的內容會
+5. **照升級須知實際升級一次**：維護者自己的電腦經 symlink 直接跟 master，平常不會走「從上一版升級」這條路，
+   升級須知寫錯也不會發現，所以發版前在暫存目錄模擬一次。第一次發版沒有上一版，跳過。
+
+   ```bash
+   T="$(mktemp -d)"
+   git clone -q --branch <上一個tag> . "${T}/kit"          # 上一版的乾淨安裝
+   mkdir -p "${T}/home" "${T}/demo"
+   env -u PERSONAL_SETTINGS_DIR HOME="${T}/home" bash "${T}/kit/bootstrap.sh" demo "${T}/demo"
+   git -C "${T}/kit" fetch -q origin && git -C "${T}/kit" checkout -q origin/master   # 模擬使用者 git pull
+   # 照升級須知逐項做（要重跑 bootstrap 就重跑，指令同上；要合併 settings 就照須知合併進 ${T}/home/.claude/settings.json）
+   find "${T}/home/.claude" -maxdepth 2 -type l ! -exec test -e {} \; -print   # 死連結要是 0 筆
+   ```
+
+   通過條件：死連結 0 筆；bootstrap 沒有印出升級須知沒提到的 ⚠️。不通過就回頭改升級須知（或改版號類別）。
+6. **建草稿 Release**：tag 不存在時，`gh` 會用 master 最新狀態自動建立。`--notes` 的內容會
    接在自動產生的 PR 清單前面。
 
    ```bash
@@ -68,8 +82,8 @@
      --generate-notes --notes "$(cat <升級須知暫存檔>)" --draft
    ```
 
-6. **在瀏覽器檢查草稿**：升級須知在最前面，PR 清單沒有漏。
-7. **正式發佈**：
+7. **在瀏覽器檢查草稿**：升級須知在最前面，PR 清單沒有漏。
+8. **正式發佈**：
 
    ```bash
    gh release edit vX.Y.Z --draft=false
@@ -101,3 +115,4 @@
 | --- | --- |
 | 2026-12-04 | 初版：「不動手會不會壞」判準四類、0.x 期間的版號約定、手動發版步驟、升級須知固定四項。判斷例取自舊 repo PR 試分級。 |
 | 2026-12-04 | 判斷例「repo 改名、`claudeMdExcludes` 樣式」換成「制度檔佈署位置搬家、hooks 入口改名」（`claudeMdExcludes` 已不再使用）；「要動手」類例子同步。 |
+| 2026-12-09 | §2 新增第 5 步「照升級須知實際升級一次」：在暫存目錄裝上一版、模擬 pull 到 master、照須知操作、查死連結；原第 5～7 步順延為 6～8（技術審查第 2 批：維護者經 symlink 跟 master，平常不會走升級路徑）。 |

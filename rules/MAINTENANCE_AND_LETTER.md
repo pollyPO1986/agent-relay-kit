@@ -64,7 +64,7 @@
 
 ### 4. Repo 同步紀律
 
-本 repo 的 git 操作由使用者親自執行。模型改了制度檔後：**不代跑 git 操作**（對齊不自動 commit 協定），只提醒「制度檔有異動，記得 commit agent-relay-kit」。`MEMORY.md` 有結構性變動時，若個人層母本有 memory 快照（`<專案>/memory-snapshot/`），順手更新。**鏡像檔同步**：改 `~/.claude/settings.json` 的 ask／hooks／claudeMdExcludes 後順手同步 `user-settings-fragment.json`——它是換機重建的依據，漏同步＝新機建出舊環境（保鮮掃描曾發現漂移）。某個專案自己另有要鏡像到個人層母本的檔（例：工具產生的 lock 檔），規則寫在該專案的個人層，不寫在這裡。
+本 repo 的 git 操作由使用者親自執行（這是預設值；只有你一人維護時，可以在專案個人層寫「覆寫 `MAINTENANCE_AND_LETTER.md` §一-4」改由 AI 代跑，寫法照 §一-2-2）。模型改了制度檔後：**不代跑 git 操作**（對齊不自動 commit 協定），只提醒「制度檔有異動，記得 commit agent-relay-kit」。`MEMORY.md` 有結構性變動時，若個人層母本有 memory 快照（`<專案>/memory-snapshot/`），順手更新。**鏡像檔同步**：改 `~/.claude/settings.json` 的 ask／hooks／claudeMdExcludes 後順手同步 `user-settings-fragment.json`——它是換機重建的依據，漏同步＝新機建出舊環境（保鮮掃描曾發現漂移）。某個專案自己另有要鏡像到個人層母本的檔（例：工具產生的 lock 檔），規則寫在該專案的個人層，不寫在這裡。
 
 ### 5. 保鮮掃描（防制度與現實脫節）
 
@@ -72,9 +72,9 @@ milestone 收尾、換 phase、大改 harness、或大規模改名／重構之�
 
 ### 5-1. 文件引用機械檢查
 
-audit 前或日常想快篩時跑 `node tools/checkDocRefs.mjs --repo <主repo> [--notes <筆記>] [--workflow <本repo>] [--allow <白名單清單檔>]`（本 repo 根目錄；零依賴、report-only）：檢三類機械可驗項——路徑存在性／`npm run` script 名／主 repo CLAUDE.md 版本條文 vs node_modules 實裝。誤中（教學範例、跨 repo 引用）登進該專案的白名單清單檔、用 `--allow` 帶入（清單檔放專案個人層母本目錄，路徑記在專案個人層「本機工具鏈」節；沒登記就不帶 `--allow`，誤中會照常列出、人工判別；script 內 `ALLOW` 只放跟專案無關的條目）；語意判斷（狀態過期／雙源）仍歸 `/audit-workflow`。個人工具、不入專案版控。帶 `--repo` 時那個 repo 要有 `package.json`（要對照 script 名）。**本節是這支工具用法的唯一全文**，skill 與 `docs/SETUP.md` 只放指令與指標。
+audit 前或日常想快篩時跑 `node tools/checkDocRefs.mjs --repo <主repo> [--notes <筆記>] [--workflow <本repo>] [--allow <白名單清單檔>]`（本 repo 根目錄；零依賴、report-only）：檢四類機械可驗項——路徑存在性／`npm run` script 名／主 repo CLAUDE.md 版本條文 vs node_modules 實裝／本 repo 文件裡「`X.md` §N」的章節是否存在。誤中（教學範例、跨 repo 引用）登進該專案的白名單清單檔、用 `--allow` 帶入（清單檔放專案個人層母本目錄，路徑記在專案個人層「本機工具鏈」節；沒登記就不帶 `--allow`，誤中會照常列出、人工判別；script 內 `ALLOW` 只放跟專案無關的條目）；語意判斷（狀態過期／雙源）仍歸 `/audit-workflow`。個人工具、不入專案版控。帶 `--repo` 時那個 repo 要有 `package.json`（要對照 script 名）。**本節是這支工具用法的唯一全文**，skill 與 `docs/SETUP.md` 只放指令與指標。
 
-- **只檢本 repo 自己**（沒有專案可對照）：只給 `--workflow <本repo>`、不給 `--repo`。這個跑法只檢路徑存在性，而且只檢住在本 repo 的路徑（`rules/`、`docs/`、`skills/`、`tools/`、`hooks/`、`templates/`、`agents/` 開頭）；本 repo 的 CI（`.github/workflows/doc-refs.yml`）跑的就是這一條。
+- **只檢本 repo 自己**（沒有專案可對照）：只給 `--workflow <本repo>`、不給 `--repo`。這個跑法檢路徑存在性與章節引用；路徑只檢住在本 repo 的（`rules/`、`docs/`、`skills/`、`tools/`、`hooks/`、`templates/`、`agents/`、`tests/` 開頭）；本 repo 的 CI（`.github/workflows/doc-refs.yml`）跑的就是這一條。
 - **要把其他人工判斷也做成工具時，照這個順序**（本工具就是這樣產生的）：①人工流程先跑夠多輪，每輪記下機械可驗的問題類型與次數 → ②統計哪幾類最常出現 → ③依統計提案「檢這幾類」→ ④使用者拍板後才寫。①～③沒做完不准先寫工具：樣本不夠就會檢錯重點，工具最後沒人用。
 
 ### 6. 每月用量盤點
