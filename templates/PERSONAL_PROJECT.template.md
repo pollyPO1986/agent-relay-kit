@@ -27,6 +27,27 @@ setup:notes_vcs=no
 - 例：`覆寫 COLLABORATION_PROTOCOLS.md §1 規則 1：本專案 commit 可直接做，merge 仍先問（理由：個人 side project、只有我一人）`
 - （空＝本專案不覆寫任何規則）
 
+### 1-1. 🔀 Git 流程
+
+- **用途**：這個專案從 commit 到合併怎麼走，固定寫在下面 5 個小標底下。AI 換窗後到這裡找，不用從各處拼湊。
+- **跟 §1 的分工**：這節寫流程步驟；改掉預設的那一條仍要在 §1 寫一行「覆寫 <檔> <條號>」才算數。只在這節寫步驟、§1 沒有對應覆寫行＝不算覆寫，照預設做。
+- **沒改的小標寫「照預設」**，括號裡的預設出處保留，方便查。
+- **跟 `autoMode` 的關係**：這節是權威全文。如果使用者層 `~/.claude/settings.json` 的 `autoMode.environment` 也寫了這個專案的交付流程（讓自動模式的分類器放行），那份是鏡像：開頭標明「鏡像，權威＝`~/.claude/personal/<project>.md` §1-1」，改這節時同步改它（同步規則見 `rules/MAINTENANCE_AND_LETTER.md` §一-4）。要鏡像的原因：分類器只從使用者層、組織管理設定與 `--settings` 讀 `autoMode`，值是純文字、不能引用其他檔案（官方文件 auto-mode-config）。
+
+1. **何時 commit**：照預設（`rules/COLLABORATION_PROTOCOLS.md` §1 規則 1：改完停在 staging 之前，使用者說「review OK」或「幫我 commit」才動手）
+2. **誰 push、誰開 PR**：照預設（全域層 `_global.md` §2「Git 操作權限」）
+3. **合併條件**：照預設（`rules/COLLABORATION_PROTOCOLS.md` §1「合併同理」：合併一律等使用者明確下指令）
+4. **合併後對齊**：照預設（制度沒有固定步驟，合併的人自己對齊）
+5. **署名**：照預設（使用者層 `~/.claude/settings.json` 的 `attribution`）。這個專案要用不同署名時，寫明署名內容與覆寫它的設定檔（例：專案的 `.claude/settings.local.json`）
+
+- 例（只有自己維護、CI 只擋得到 PR 的 repo）：
+  1. 何時 commit：照預設
+  2. 誰 push、誰開 PR：使用者說「review OK」後由 AI 做，`git push -u origin HEAD` → `gh pr create --base <主分支>`
+  3. 合併條件：`gh pr checks --watch` 全綠才 `gh pr merge --squash --delete-branch`；任何一項紅燈就停下回報，不自行修到綠再合併
+  4. 合併後對齊：`git checkout <主分支>` → `git pull --ff-only` → 回報 PR 編號與合併後的 SHA
+  5. 署名：照預設
+  - 這個例子在 §1 要有對應的覆寫行：`COLLABORATION_PROTOCOLS.md` §1「合併同理」（review OK 後一路做到合併）、`_global.md` §2「Git 操作權限」（流程用到的指令不用先問）。
+
 ## 2. 🤝 互動偏好覆寫
 
 - （空＝全部繼承 `_global.md` §2；要覆寫的條目寫在這裡，並註明「覆寫全域」）
