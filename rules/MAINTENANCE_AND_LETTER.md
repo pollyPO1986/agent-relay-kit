@@ -64,7 +64,7 @@
 
 ### 4. Repo 同步紀律
 
-本 repo 的 git 操作由使用者親自執行（這是預設值；只有你一人維護時，可以在專案個人層寫「覆寫 `MAINTENANCE_AND_LETTER.md` §一-4」改由 AI 代跑，寫法照 §一-2-2）。模型改了制度檔後：**不代跑 git 操作**（對齊不自動 commit 協定），只提醒「制度檔有異動，記得 commit agent-relay-kit」。`MEMORY.md` 有結構性變動時，若個人層母本有 memory 快照（`<專案>/memory-snapshot/`），順手更新。**鏡像檔同步**：改 `~/.claude/settings.json` 的 ask／hooks／claudeMdExcludes 後順手同步 `user-settings-fragment.json`——它是換機重建的依據，漏同步＝新機建出舊環境（保鮮掃描曾發現漂移）。某個專案自己另有要鏡像到個人層母本的檔（例：工具產生的 lock 檔），規則寫在該專案的個人層，不寫在這裡。
+本 repo 的 git 操作由使用者親自執行（這是預設值；只有你一人維護時，可以在專案個人層寫「覆寫 `MAINTENANCE_AND_LETTER.md` §一-4」改由 AI 代跑，寫法照 §一-2-2）。模型改了制度檔後：**不代跑 git 操作**（對齊不自動 commit 協定），只提醒「制度檔有異動，記得 commit agent-relay-kit」。`MEMORY.md` 有結構性變動時，若個人層母本有 memory 快照（`<專案>/memory-snapshot/`），順手更新。**鏡像檔同步**：改 `~/.claude/settings.json` 的 ask／hooks／claudeMdExcludes 後順手同步 `user-settings-fragment.json`——它是換機重建的依據，漏同步＝新機建出舊環境（保鮮掃描曾發現漂移）。改了某專案個人層的 Git 流程（範本 §1-1）後，若 `~/.claude/settings.json` 的 `autoMode.environment` 有那個專案的交付流程鏡像，順手同步——權威是個人層，鏡像落後時自動模式的分類器會照舊流程放行或攔下（`autoMode` 的值不能引用其他檔案，只能手動同步）。某個專案自己另有要鏡像到個人層母本的檔（例：工具產生的 lock 檔），規則寫在該專案的個人層，不寫在這裡。
 
 ### 5. 保鮮掃描（防制度與現實脫節）
 
