@@ -13,7 +13,8 @@
 #       語言讀 ~/.claude/personal/_global.md 的 setup:language（/setup 寫入）；讀不到、值是 TODO、死連結＝不印。
 # 限制：只保證「注入」，不保證模型照做；要硬擋改檔需另加 PreToolUse 閘門（hooks/README.md §6）。
 # 模板路徑以本腳本所在目錄定位（不用 CLAUDE_PROJECT_DIR——全域 hook 在別的專案跑時那是別的 repo）。
-# 任何錯誤＝靜默 exit 0（不能因 hook 壞掉卡住開 session 或送訊息）。
+# 執行期錯誤＝靜默 exit 0（不能因 hook 壞掉卡住開 session 或送訊息）。
+#   語法錯誤除外：bash 在執行前就以 exit 2 結束，trap 攔不到，UserPromptSubmit 會擋下訊息（rules/KNOWN_ISSUES.md §4）。
 # bash 3.2 相容；依賴 jq。
 
 set -euo pipefail

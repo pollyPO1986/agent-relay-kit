@@ -10,7 +10,8 @@
 #   不在 git repo＝改掃 cwd 下同名檔。全家目錄掃描成本高（~3 秒），不放 hook，改用 `--all` 手動跑。
 # 只報「檔案:行號＋類型」，**絕不印出命中內容**——警告本身不能把機密再帶進 context／transcript。
 # 不含 compact：同一 session 的壓縮不會新增落檔來源，開場掃過即可（hooks/README.md §7）。
-# 任何錯誤＝靜默 exit 0（不能因 hook 壞掉卡住開 session）。
+# 執行期錯誤＝靜默 exit 0（不能因 hook 壞掉卡住開 session）。
+#   語法錯誤除外：bash 在執行前就以 exit 2 結束，trap 攔不到；SessionStart 不擋，但掃描失效（rules/KNOWN_ISSUES.md §4）。
 # bash 3.2 相容；依賴 jq、git（git 缺席時退回 cwd）。
 
 set -euo pipefail

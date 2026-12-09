@@ -115,7 +115,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 - **已知誤擋**：引號內含 `|` `;` `&` 再接被擋的指令（如 `git commit -m "a; sed -i b"`）；heredoc 某一行以被擋指令開頭（grep 逐行比對，行首即指令位置）；sed 腳本內容含「空白 -i 空白」（如 `sed -E 's/ -i / /'`）；sed 參數裡有以 `-i` 開頭的檔名（如 `sed -n 1p -- -index`，GNU sed 的 `-ibak` 備份尾碼寫法與它無法用正則區分）。被擋就改寫指令，例：改用 `grep -F`、改用 Write 工具建檔。
 - **已知漏擋**：把指令寫進腳本檔再執行、`eval`、變數展開組出的指令；`ruby -pi`、`awk -i inplace` 不在禁令範圍。
 - **不攔 `node -e`**：常用於唯讀（讀版號、解析 JSON），分不出是否在改檔。
-- **故障放行**：jq 不在、stdin 空、解析失敗＝exit 0。守門壞掉不能卡住所有 Bash 指令。
+- **故障放行**：jq 不在、stdin 空、解析失敗＝exit 0。守門壞掉不能卡住所有 Bash 指令。語法錯誤除外：bash 以 exit 2 結束，會擋下所有 Bash 指令（改法與救法見 `rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」）。
 - **回歸測試**：案例住 `tests/bash-guard-cases.tsv`（每行「擋／放＋指令」，已知誤擋照現況寫「擋」），`bash tests/run-bash-guard-tests.sh` 全跑；CI 的 `shell-checks` 每個 PR 都跑。**改正則前先加案例**，改完全綠才算數。單案手動測：`printf '%s' '{"tool_input":{"command":"sed -i x f"}}' | hooks/bash-guard.sh; echo $?`，擋下＝2、放行＝0。
 - **開關**：刪掉 `settings.json` `hooks.PreToolUse` 裡 matcher `Bash` 那組的這支 command；改完開新 session 才生效。
 
@@ -137,3 +137,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
 | 2026-12-09 | 技術審查修正（第 1 批）：§8 bash-guard 補擋 8 種繞過（`/usr/bin/env python3`、`bash -lc "…"`、`sudo -u 使用者`、GNU sed 黏備份尾碼的 `-ibak`／`-i~`／`-i_old`、`git push --mirror`、加引號的 `+refspec`），已知誤擋補「sed 參數裡以 -i 開頭的檔名」；§7 機密掃描範圍加 MCP 設定（`~/.claude.json`、專案 `.mcp.json`）；HANDOFF 提醒句要求核對自動快照的 `session=`；需求卡 hook 修長訊息誤判（pipe 遇 SIGPIPE）；新增 `tests/run-hook-tests.sh`（HANDOFF、需求卡、機密掃描 29 項斷言，CI 在 Linux 與 macOS bash 3.2 各跑一次）。 |
 | 2026-12-09 | 技術審查修正（第 2 批）：`task-card.md` 加唯一例外「唯讀任務＋使用者已寫明完成條件→直接做、回報開頭補卡」並指向 JUDGMENT_RUBRICS §3-1 的三道關先後；§4 自動壓縮那條註明 Claude Code 預設會自動壓縮、`autoCompactEnabled: false` 是作者的設定；`handoff-autosnapshot.sh` 檔頭的寫入格式權威改指本檔 §3。 |
+| 2026-12-09 | §8「故障放行」補「語法錯誤除外（exit 2＝擋下所有 Bash 指令）」；`bash-guard.sh`、`task-card-session.sh`、`secret-scan-session.sh` 檔頭的「任何錯誤＝靜默 exit 0」改為「執行期錯誤」並註明語法錯誤除外（只改註解，`bash -n` 與兩支 hook 測試通過）。 |
