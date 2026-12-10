@@ -45,7 +45,8 @@ boot() {
   # 安全斷言：兩個變數都必須落在本次暫存目錄裡
   case "${C}/home" in "${WORK}"/*) ;; *) echo "❌ 安全斷言失敗：HOME 不在暫存目錄（${C}/home）" >&2; exit 2 ;; esac
   case "${psd_abs}" in "${WORK}"/*) ;; *) echo "❌ 安全斷言失敗：PERSONAL_SETTINGS_DIR 不在暫存目錄（${psd_abs}）" >&2; exit 2 ;; esac
-  OUT="$(cd "${C}" && HOME="${C}/home" PERSONAL_SETTINGS_DIR="${psd}" "${SMOKE_BASH}" "${BOOT}" "$@" 2>&1)"
+  # XDG_CONFIG_HOME、系統 gitconfig 也清掉：git 會從那裡讀全域忽略規則，跑測試那台機器的設定不能影響「備份有沒有被忽略」的結果
+  OUT="$(cd "${C}" && env -u XDG_CONFIG_HOME GIT_CONFIG_NOSYSTEM=1 HOME="${C}/home" PERSONAL_SETTINGS_DIR="${psd}" "${SMOKE_BASH}" "${BOOT}" "$@" 2>&1)"
   CODE=$?
 }
 
@@ -283,6 +284,58 @@ boot --no-adopt demo "${C}/proj"
 expect_code 0
 expect_link "${C}/home/.claude/skills/ko" "${ROOT}/skills/ko"
 expect_no_out "是真資料夾"
+
+# ───────────────────────────────────────────────────────────── 16-2～16-5. 專案裡的備份有沒有被 gitignore → 沒有才警告
+# prep_bak <忽略規則或空字串> [nogit]：版控模式母本＋專案原本有一份 settings.local.json 真檔（bootstrap 會備份它）
+prep_bak() {
+  seed_vcs
+  if [ "${2:-}" != "nogit" ]; then git -C "${C}/proj" init -q; fi
+  if [ -n "$1" ]; then printf '%s\n' "$1" > "${C}/proj/.gitignore"; fi
+  mkdir -p "${C}/proj/.claude"
+  printf '{"note":"專案原本的真檔"}\n' > "${C}/proj/.claude/settings.local.json"
+}
+BAK_WARN="沒有被 gitignore"
+
+new_case bak-git-unignored
+prep_bak ""
+boot demo
+expect_code 0
+if has_match "${C}/proj/.claude" 'settings.local.json.bak-*'; then ok; else bad "應產生 settings.local.json.bak-*"; fi
+expect_out "${BAK_WARN}"
+
+new_case bak-git-ignored
+prep_bak '*.bak-*'
+boot demo
+expect_code 0
+if has_match "${C}/proj/.claude" 'settings.local.json.bak-*'; then ok; else bad "應產生 settings.local.json.bak-*"; fi
+expect_no_out "${BAK_WARN}"
+
+new_case bak-git-claude-dir-ignored
+prep_bak '.claude/'
+boot demo
+expect_code 0
+expect_no_out "${BAK_WARN}"
+
+new_case bak-not-git
+prep_bak "" nogit
+boot demo
+expect_code 0
+if has_match "${C}/proj/.claude" 'settings.local.json.bak-*'; then ok; else bad "應產生 settings.local.json.bak-*"; fi
+expect_no_out "${BAK_WARN}"
+
+# 16-6. worktree 裡的設定快照（bootstrap 第 4 步）被備份、沒被忽略 → 也要警告
+new_case bak-worktree
+seed_vcs
+git -C "${C}/proj" init -q
+git -C "${C}/proj" -c user.name=smoke -c user.email=smoke@example.invalid commit -q --allow-empty -m init
+git -C "${C}/proj" worktree add -q -b wt "${C}/proj/.claude/worktrees/w1" 2>/dev/null
+mkdir -p "${C}/proj/.claude/worktrees/w1/.claude"
+printf '{"note":"worktree 快照"}\n' > "${C}/proj/.claude/worktrees/w1/.claude/settings.local.json"
+boot demo
+expect_code 0
+expect_link "${C}/proj/.claude/worktrees/w1/.claude/settings.local.json" "${C}/ps/demo/settings.local.json"
+if has_match "${C}/proj/.claude/worktrees/w1/.claude" 'settings.local.json.bak-*'; then ok; else bad "worktree 應產生 settings.local.json.bak-*"; fi
+expect_out "${BAK_WARN}"
 
 # ───────────────────────────────────────────────────────────── 17. settings 只合併了一部分 → 逐項列出缺的、不列已合併的
 new_case settings-partial
