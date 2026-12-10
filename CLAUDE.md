@@ -9,6 +9,7 @@
 （知識歸位拆分後，專案技術事實已入各專案 repo 版控（專案 root `CLAUDE.md` 與專案 docs）；本 repo 只留憲法。）
 
 ⚠️ **先確認這份是不是「線上生效」的**：跑 `readlink ~/.claude/agent-relay-rules`。
+
 - 指向**別的資料夾**（生效副本）：這份是開發副本，改檔、切分支、開 worktree 都不影響其他 session；合併、發版、生效副本切到新 tag 之後才生效。**不要順著 symlink 去改生效副本的檔**——改制度檔一律改這份。做法全文見 `docs/SETUP.md`「維護者：生效副本與開發副本分開」。
 - 指向**這份的 `rules/`**：沒分開，這份就是線上內容，你的每個 Edit 立即影響所有 session；照 `rules/KNOWN_ISSUES.md` §3「agent-relay-kit 本身不要開 git worktree」條的限制做事。
 

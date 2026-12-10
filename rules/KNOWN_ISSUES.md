@@ -29,7 +29,7 @@
     | `GH_CONFIG_DIR=<路徑> gh pr merge --help`（環境變數前綴） | 同上 | ✅ 跳 |
     | `git -C <repo> reset --hard -h` | 無規則符合 | ⚠️ 跳了，但推測是自動模式自己判斷 `reset --hard` 有風險，不是規則攔到：同樣的 `git -C` 寫法在 `commit` 沒跳。一般模式下未測，**不要當成攔得到** |
 
-  - 所以：①ask 擋得住「照常寫法」的誤觸，包括複合指令與環境變數前綴 ②擋不住換了寫法的同一動作：把 git 全域選項放在子指令前面（實測 `git -C <路徑> commit`、官方例 `git -C . push`），同理推測 `git -C <路徑> reset --hard`、`git -C <路徑> merge` 也漏；這類漏擋是已知限制、不是要修的 bug，`git merge`、`git reset --hard`、`gh pr merge` 三組規則是防呆、不是安全邊界 ③裸寫的指令另寫一條不帶 ` *` 的規則（`Bash(git commit)`、`Bash(git reset --hard)`）：「只有帶 ` *` 那條時，裸寫會不會漏」本機沒有單獨驗證，兩條都放最保險 ④「不自動 commit」「不持久化安裝」的第一道防線永遠是協定本身（`COLLABORATION_PROTOCOLS.md` §1、`LOCAL_TOOLBOX.md` §2），ask 只是輔助網。
+  - 所以：①ask 擋得住「照常寫法」的誤觸，包括複合指令與環境變數前綴 ②擋不住換了寫法的同一動作：把 git 全域選項放在子指令前面（實測 `git -C <路徑> commit`、官方例 `git -C . push`），同理推測 `git -C <路徑> reset --hard`、`git -C <路徑> merge` 也漏；這類漏擋是已知限制、不是要修的 bug，`git merge`、`git reset --hard`、`gh pr merge` 三組規則是防呆、不是安全邊界 ③裸寫的指令另寫一條結尾沒有 `*` 的規則（`Bash(git commit)`、`Bash(git reset --hard)`）：「只有結尾帶 `*` 的那條時，裸寫會不會漏」本機沒有單獨驗證，兩條都放最保險 ④「不自動 commit」「不持久化安裝」的第一道防線永遠是協定本身（`COLLABORATION_PROTOCOLS.md` §1、`LOCAL_TOOLBOX.md` §2），ask 只是輔助網。
   - 重驗：Claude Code 升級後，在拋棄式 repo 重跑上表四條，請使用者看畫面確認有沒有跳詢問（自動模式下指令通過時，模型分不出「沒跳」和「跳了被放行」）。
 - **改 `~/.claude/settings.json`
   會觸發 harness 的自我修改防護**，模型需要使用者當次明確授權才能改（實測被擋）。這是特性不是 bug——備份後授權即可。
