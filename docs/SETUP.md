@@ -55,16 +55,10 @@ mkdir -p ~/projects/live
 git clone <本 repo 網址> ~/projects/live/agent-relay-kit
 cd ~/projects/live/agent-relay-kit
 git checkout vX.Y.Z               # 最新的已發佈 tag；Git 提示 detached HEAD 是正常的
-
-# 原本指向開發副本的 skill 連結，bootstrap 不會覆蓋（只印 ⚠️），先移掉。
-# 只刪「指向某份 agent-relay-kit 的 skills/」的連結；別的 skill 庫佈署的同名連結不碰；不動開發副本的檔。
-for s in skills/*/; do
-  d="${HOME}/.claude/skills/$(basename "${s}")"
-  case "$(readlink "${d}")" in */agent-relay-kit/skills/*) rm "${d}" ;; esac
-done
-
 ./bootstrap.sh <任一已接入的專案名> [專案主 repo 路徑]   # 使用者層連結只要跑一次就全部改指
 ```
+
+bootstrap 認得「原本指向另一份本 repo clone」的連結（看連結目標的根目錄有沒有 `bootstrap.sh`、`user-settings-fragment.json`、`rules/`），rules、hooks、skills、agents 都直接改指、不留備份，輸出 `🔁 改指`。別的 skill 庫佈署的同名連結照舊只警告、不覆蓋。切到的 tag 如果還沒有這個功能（輸出是 `⚠️ … 已指向別處` 而不是 `🔁 改指`），照 ⚠️ 的提示 `rm` 掉那幾個連結再重跑，跑完再做下方驗證第 5 項清備份。
 
 驗證（全部符合才算切換完成）：
 
@@ -72,7 +66,7 @@ done
 2. `git -C ~/projects/live/agent-relay-kit describe --tags`：印出的是 tag 本身（正式版或 rc），不帶 `-<數字>-g<雜湊>` 尾巴。
 3. 在開發副本改任一 `rules/` 檔（不 commit），`head ~/.claude/agent-relay-rules/<那個檔>` 讀到的內容不變；驗完 `git restore` 改回。
 4. 開新 session：`/ko` 在 skill 清單裡、每則訊息的 hook 提醒照常出現、`sed -i` 仍被指令守門擋下。
-5. 清掉切換留下的備份連結：bootstrap 會把原本指向開發副本的 rules、hooks、agents 連結改名成 `.bak-<時間>`。`find ~/.claude -maxdepth 2 -name '*.bak-*' -type l -exec ls -l {} +` 列出來，確認都指向開發副本後再 `rm`。
+5. 沒有殘留備份：`find ~/.claude -maxdepth 2 -name '*.bak-*' -type l -exec ls -l {} +` 應沒有指向開發副本的連結。有的話（切到的 tag 還不會自動改指時，rules、hooks、agents 的舊連結會被改名成 `.bak-<時間>`），確認都指向開發副本後再 `rm`。
 
 **升級（生效副本切到新 tag）**：每次有新的正式版或 rc tag（`docs/RELEASING.md` §4）、而且你想用它時做，步驟同「釘住版本」：
 
@@ -202,7 +196,7 @@ cd ~/projects/agent-relay-kit
 
 （第一個參數＝專案名（有個人層母本目錄時＝它底下的資料夾名），不帶參數會印用法退出；路徑省略時讀該專案 `deploy-target.default`。）它會把制度檔用 symlink 接回專案定位，並建 `~/.claude/CLAUDE.md` 掛上全域個人層。看到一排 `🔗 建立` 或 `✅ 已就位`
 就是成功。這個腳本**可以重複執行**，不會弄壞東西；如果目標位置已有舊檔，會先備份成
-`.bak-<時間>` 再接上。備份留在原地：專案是 git repo 時，建議在專案的 `.gitignore` 加一行 `*.bak-*`，否則備份會出現在 `git status`（Claude Code 自動加的忽略規則只認 `.claude/settings.local.json` 原檔名）；`settings.local.json` 的備份可能含機密，確認內容後刪掉。備份沒被忽略時，腳本會印 ⚠️ 提醒。例外是 `~/.claude/skills/` 底下的兩種同名情況，都不會覆蓋，只印 ⚠️ 提醒：①已經有指向別處、而且目標還在的連結（例：別的 skill 庫佈署的同名 skill）；要改用本 repo 的版本，確認那份不再需要後 `rm` 掉該連結再重跑 ②是真資料夾（你自己放的 skill）；不備份的原因是備份會留在 `skills/` 裡，被 Claude Code 當成另一支 skill 載入；要改用本 repo 的版本，把它移到 `~/.claude/skills/` 以外的地方再重跑。
+`.bak-<時間>` 再接上。備份留在原地：專案是 git repo 時，建議在專案的 `.gitignore` 加一行 `*.bak-*`，否則備份會出現在 `git status`（Claude Code 自動加的忽略規則只認 `.claude/settings.local.json` 原檔名）；`settings.local.json` 的備份可能含機密，確認內容後刪掉。備份沒被忽略時，腳本會印 ⚠️ 提醒。例外是 `~/.claude/skills/` 底下的兩種同名情況，都不會覆蓋，只印 ⚠️ 提醒：①已經有指向別處、而且目標還在的連結（例：別的 skill 庫佈署的同名 skill；指向另一份本 repo clone 的不算，會直接改指，見上方「維護者：生效副本與開發副本分開」）；要改用本 repo 的版本，確認那份不再需要後 `rm` 掉該連結再重跑 ②是真資料夾（你自己放的 skill）；不備份的原因是備份會留在 `skills/` 裡，被 Claude Code 當成另一支 skill 載入；要改用本 repo 的版本，把它移到 `~/.claude/skills/` 以外的地方再重跑。
 
 跑完後到專案目錄開一個 Claude Code session 打 **`/setup`**：它會確認全域層已填語言、專案層已有筆記路徑（個人層母本已填好的話，`/setup` 只會回報現況、不重問）。
 

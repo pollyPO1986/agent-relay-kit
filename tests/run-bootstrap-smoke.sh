@@ -285,6 +285,52 @@ expect_code 0
 expect_link "${C}/home/.claude/skills/ko" "${ROOT}/skills/ko"
 expect_no_out "是真資料夾"
 
+# ───────────────────────────────────────────────────────────── 16-1a. 使用者層連結指向另一份本 repo clone（生效副本／開發副本切換）→ 直接改指、不留備份
+# fake_kit <根目錄>：建一份帶標記檔（bootstrap.sh、user-settings-fragment.json、rules/）的假 clone，含 ko、setup、code-reviewer
+fake_kit() {
+  mkdir -p "$1/rules" "$1/hooks" "$1/skills/ko" "$1/skills/setup" "$1/agents"
+  : > "$1/bootstrap.sh"
+  printf '{}\n' > "$1/user-settings-fragment.json"
+  : > "$1/agents/code-reviewer.md"
+}
+new_case relink-other-clone
+K="${C}/other/agent-relay-kit"
+fake_kit "${K}"
+mkdir -p "${C}/home/.claude/skills" "${C}/home/.claude/agents"
+ln -s "${K}/rules" "${C}/home/.claude/agent-relay-rules"
+ln -s "${K}/hooks" "${C}/home/.claude/agent-relay-hooks"
+ln -s "${K}/skills/ko" "${C}/home/.claude/skills/ko"
+ln -s "${K}/skills/setup" "${C}/home/.claude/skills/setup"
+ln -s "${K}/agents/code-reviewer.md" "${C}/home/.claude/agents/code-reviewer.md"
+boot --no-adopt demo "${C}/proj"
+expect_code 0
+expect_link "${C}/home/.claude/agent-relay-rules" "${ROOT}/rules"
+expect_link "${C}/home/.claude/agent-relay-hooks" "${ROOT}/hooks"
+expect_link "${C}/home/.claude/skills/ko" "${ROOT}/skills/ko"
+expect_link "${C}/home/.claude/skills/setup" "${ROOT}/skills/setup"
+expect_link "${C}/home/.claude/agents/code-reviewer.md" "${ROOT}/agents/code-reviewer.md"
+expect_out "🔁 改指"
+expect_out "原本指向另一份 clone：${K}"
+expect_no_out "已指向別處"
+if [ -z "$(find "${C}/home/.claude" -name '*.bak-*' -print 2>/dev/null | head -1)" ]; then ok; else bad "改指不應留下任何 .bak 備份"; fi
+if [ -f "${K}/bootstrap.sh" ] && [ -d "${K}/skills/ko" ]; then ok; else bad "另一份 clone 的檔不應被動到"; fi
+boot --no-adopt demo "${C}/proj"   # 冪等：重跑不再改指
+expect_code 0
+expect_no_out "🔁 改指"
+
+# ───────────────────────────────────────────────────────────── 16-1b. 標記檔不齊（只像、不是本 repo）→ 照舊只警告、不覆蓋
+new_case relink-not-kit
+K="${C}/lookalike/agent-relay-kit"
+fake_kit "${K}"
+rm "${K}/user-settings-fragment.json"
+mkdir -p "${C}/home/.claude/skills"
+ln -s "${K}/skills/ko" "${C}/home/.claude/skills/ko"
+boot --no-adopt demo "${C}/proj"
+expect_code 0
+expect_link "${C}/home/.claude/skills/ko" "${K}/skills/ko"
+expect_out "已指向別處"
+expect_no_out "🔁 改指"
+
 # ───────────────────────────────────────────────────────────── 16-2～16-5. 專案裡的備份有沒有被 gitignore → 沒有才警告
 # prep_bak <忽略規則或空字串> [nogit]：版控模式母本＋專案原本有一份 settings.local.json 真檔（bootstrap 會備份它）
 prep_bak() {

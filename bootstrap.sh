@@ -35,6 +35,8 @@
 #                                  而且 Claude Code 會在開場整夾載入。舊版建的 <目標>/.claude/rules → 本 repo rules/ 連結會被移除，
 #                                  專案自己的 .claude/rules 真資料夾或指向別處的連結一律不碰）
 #   skills/<名>/                 → ~/.claude/skills/<名>（逐夾連結；如 /ko、/setup、/audit-workflow）
+#                                  同名位置是指向另一份本 repo clone 的連結（生效副本／開發副本切換）→ 直接改指、不備份
+#                                  （rules、hooks、agents 也一樣；判斷靠標記檔，見 other_kit_root）；
 #                                  同名位置已是指向別處、目標還在的連結（別的 skill 庫佈署的）→ 只警告、不覆蓋；
 #                                  同名位置是真資料夾 → 只警告、不備份（備份留在 skills/ 會被當成另一支 skill 載入）
 #   agents/<名>.md               → ~/.claude/agents/<名>.md（逐檔連結；如 code-reviewer）
@@ -241,6 +243,34 @@ link() {
   echo "🔗 建立：${dst} → ${src}"
 }
 
+# other_kit_root <連結> <相對路徑>：連結指向「另一份本 repo clone 裡的同一個相對路徑」時，印出那份 clone 的根目錄、回傳 0。
+# 判斷靠標記檔（bootstrap.sh、user-settings-fragment.json、rules/ 三者都在），不靠資料夾名：
+# 別的 skill 庫沒有這三樣，照舊走「只警告、不覆蓋」。生效副本與開發副本分開的做法見 docs/SETUP.md。
+other_kit_root() {
+  local dst="$1" rel="$2" target root
+  [ -L "${dst}" ] || return 1
+  target="$(readlink "${dst}")"
+  case "${target}" in
+    */"${rel}") root="${target%/"${rel}"}" ;;
+    *) return 1 ;;
+  esac
+  [ "${root}" != "${REPO_DIR}" ] || return 1
+  [ -f "${root}/bootstrap.sh" ] && [ -f "${root}/user-settings-fragment.json" ] && [ -d "${root}/rules" ] || return 1
+  printf '%s' "${root}"
+}
+
+# relink_other_kit <目的> <母本> <相對路徑>：同名位置是指向另一份本 repo clone 的連結 → 直接換成指向本 repo、回傳 0；
+# 其他情況回傳 1，交給呼叫端照原本的流程處理。不備份：連結本身沒有內容，換掉不會遺失東西；
+# 而且備份連結留在 ~/.claude/skills/ 會被 Claude Code 當成另一支 skill 載入。
+relink_other_kit() {
+  local dst="$1" src="$2" rel="$3" old
+  [ -e "${src}" ] || return 1
+  old="$(other_kit_root "${dst}" "${rel}")" || return 1
+  rm "${dst}"
+  ln -s "${src}" "${dst}"
+  echo "🔁 改指：${dst} → ${src}（原本指向另一份 clone：${old}）"
+}
+
 # copy_if_absent <目的真檔> <範本>：已存在（含 symlink、含死連結）一律不覆蓋
 copy_if_absent() {
   local dst="$1" src="$2"
@@ -302,7 +332,8 @@ fi
 ensure_line "${HOME}/.claude/CLAUDE.md" '@~/.claude/personal/_global.md'
 
 # 2) 通用層 rules：佈署到使用者層（所有專案共用同一份），不放進專案的 .claude/rules
-link "${HOME}/.claude/agent-relay-rules" "${REPO_DIR}/rules"
+relink_other_kit "${HOME}/.claude/agent-relay-rules" "${REPO_DIR}/rules" "rules" \
+  || link "${HOME}/.claude/agent-relay-rules" "${REPO_DIR}/rules"
 
 # 2-0) 移除舊版佈署留下的 <目標>/.claude/rules 連結——只動「指向本 repo rules/ 的 symlink」；
 #      專案自己的 .claude/rules（真資料夾、或指向別處的連結）是專案的東西，不碰
@@ -321,6 +352,10 @@ if [ -d "${REPO_DIR}/skills" ]; then
     [ -d "${src}" ] || continue
     src="${src%/}"
     dst="${HOME}/.claude/skills/$(basename "${src}")"
+    # 同名位置是指向另一份本 repo clone 的連結（例：生效副本與開發副本之間切換）→ 直接改指
+    if relink_other_kit "${dst}" "${src}" "skills/$(basename "${src}")"; then
+      continue
+    fi
     # 同名位置已是「指向別處、而且目標還在」的連結＝別的 skill 庫佈署的同名 skill：只警告、不備份覆蓋
     # （覆蓋會讓對方的 skill 靜默消失）。目標已不存在的死連結照 link() 備份後換掉。
     if [ -L "${dst}" ] && [ -e "${dst}" ] && [ "$(readlink "${dst}")" != "${src}" ]; then
@@ -342,7 +377,8 @@ if [ -d "${REPO_DIR}/agents" ]; then
   mkdir -p "${HOME}/.claude/agents"
   for src in "${REPO_DIR}/agents"/*.md; do
     [ -e "${src}" ] || continue
-    link "${HOME}/.claude/agents/$(basename "${src}")" "${src}"
+    relink_other_kit "${HOME}/.claude/agents/$(basename "${src}")" "${src}" "agents/$(basename "${src}")" \
+      || link "${HOME}/.claude/agents/$(basename "${src}")" "${src}"
   done
 fi
 
@@ -350,7 +386,8 @@ fi
 #      不寫 repo 實際路徑（換一台 repo 路徑不同的機器，寫死本機絕對路徑的 hook 會全數失效）
 USER_SETTINGS="${HOME}/.claude/settings.json"
 if [ -d "${REPO_DIR}/hooks" ]; then
-  link "${HOME}/.claude/agent-relay-hooks" "${REPO_DIR}/hooks"
+  relink_other_kit "${HOME}/.claude/agent-relay-hooks" "${REPO_DIR}/hooks" "hooks" \
+    || link "${HOME}/.claude/agent-relay-hooks" "${REPO_DIR}/hooks"
   # 舊入口 workflow-hooks：settings 還在用就保留（先拆會讓所有 hook 失效），不再用了才移除
   OLD_HOOKS="${HOME}/.claude/workflow-hooks"
   if [ -L "${OLD_HOOKS}" ] && [ "$(readlink "${OLD_HOOKS}")" = "${REPO_DIR}/hooks" ]; then
