@@ -35,7 +35,8 @@
 #                                  而且 Claude Code 會在開場整夾載入。舊版建的 <目標>/.claude/rules → 本 repo rules/ 連結會被移除，
 #                                  專案自己的 .claude/rules 真資料夾或指向別處的連結一律不碰）
 #   skills/<名>/                 → ~/.claude/skills/<名>（逐夾連結；如 /ko、/setup、/audit-workflow）
-#                                  同名位置已是指向別處、目標還在的連結（別的 skill 庫佈署的）→ 只警告、不覆蓋
+#                                  同名位置已是指向別處、目標還在的連結（別的 skill 庫佈署的）→ 只警告、不覆蓋；
+#                                  同名位置是真資料夾 → 只警告、不備份（備份留在 skills/ 會被當成另一支 skill 載入）
 #   agents/<名>.md               → ~/.claude/agents/<名>.md（逐檔連結；如 code-reviewer）
 #   hooks/                       → ~/.claude/agent-relay-hooks（整夾連結；settings 的 hook command 一律寫
 #                                  "$HOME/.claude/agent-relay-hooks/<腳本>"，repo 放哪台機器、哪個位置都不用改設定。
@@ -318,6 +319,12 @@ if [ -d "${REPO_DIR}/skills" ]; then
     # （覆蓋會讓對方的 skill 靜默消失）。目標已不存在的死連結照 link() 備份後換掉。
     if [ -L "${dst}" ] && [ -e "${dst}" ] && [ "$(readlink "${dst}")" != "${src}" ]; then
       echo "⚠️  ${dst} 已指向別處（$(readlink "${dst}")），未覆蓋。要改用本 repo 的版本：確認那份不再需要後 rm 這個連結，再重跑本腳本"
+      continue
+    fi
+    # 同名位置是真資料夾＝使用者自己放的 skill：備份成 <名>.bak-* 會留在 skills/ 裡，被 Claude Code
+    # 以資料夾名載入成另一支 skill（實測），所以不備份、不建連結，只警告。
+    if [ -d "${dst}" ] && [ ! -L "${dst}" ]; then
+      echo "⚠️  ${dst} 是真資料夾（不是本 repo 的連結），未覆蓋。要改用本 repo 的版本：把它移到 ~/.claude/skills/ 以外的地方，再重跑本腳本"
       continue
     fi
     link "${dst}" "${src}"

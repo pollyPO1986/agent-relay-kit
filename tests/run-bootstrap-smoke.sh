@@ -70,6 +70,15 @@ expect_absent() { if [ ! -e "$1" ] && [ ! -L "$1" ]; then ok; else bad "$1 應�
 # 用字串比對、不經 pipe：pipefail 下 printf | grep -q 會因 SIGPIPE 有競態（SC2337）
 expect_out() { if [[ "${OUT}" == *"$1"* ]]; then ok; else bad "輸出應含「$1」"; fi; }
 expect_no_out() { if [[ "${OUT}" == *"$1"* ]]; then bad "輸出不應含「$1」"; else ok; fi; }
+# write_settings <jq 過濾式>：把 user-settings-fragment.json（去掉 _comment、再套過濾式）寫成本案的假 settings.json。
+#   allow 裡的 /agent-relay-kit/ 先換成本 repo 實際的資料夾名，跟 bootstrap.sh 第 6 步的比對做同樣替換——
+#   不換的話，repo 放在別的資料夾名（例：worktree）時，「已合併」的情境會被誤判成缺項（假失敗）。
+REPO_NAME="$(basename "${ROOT}")"
+write_settings() {
+  jq --arg repo "${REPO_NAME}" \
+    "del(._comment) | .permissions.allow |= map(gsub(\"/agent-relay-kit/\"; \"/\" + \$repo + \"/\")) | $1" \
+    "${ROOT}/user-settings-fragment.json" > "${C}/home/.claude/settings.json"
+}
 count_bak() { find "${C}" -name '*.bak-*' 2>/dev/null | wc -l | tr -d ' '; }
 has_match() { [ -n "$(find "$1" -maxdepth 1 -name "$2" -print 2>/dev/null | head -1)" ]; }  # <目錄> <glob>：該層有符合的檔名
 
@@ -176,7 +185,7 @@ expect_out "還沒合併"
 expect_out 'hooks.PreToolUse："$HOME/.claude/agent-relay-hooks/bash-guard.sh"'
 
 # ───────────────────────────────────────────────────────────── 8. 舊 hooks 入口：settings 已改用新入口 → 收掉；片段合併後無警告
-jq 'del(._comment)' "${ROOT}/user-settings-fragment.json" > "${C}/home/.claude/settings.json"
+write_settings '.'
 boot --no-adopt demo "${C}/proj"
 expect_code 0
 expect_absent "${C}/home/.claude/workflow-hooks"
@@ -258,10 +267,26 @@ expect_link "${C}/home/.claude/skills/ko" "${ROOT}/skills/ko"
 expect_no_out "已指向別處"
 if has_match "${C}/home/.claude/skills" 'ko.bak-*'; then ok; else bad "死連結應備份成 ko.bak-*"; fi
 
+# ───────────────────────────────────────────────────────────── 16-1. 同名 skill 是真資料夾 → 只警告、不備份、不建連結；移走後重跑才建
+new_case skill-real-dir
+mkdir -p "${C}/home/.claude/skills/ko"
+printf -- '---\nname: ko\n---\n使用者自己的 ko\n' > "${C}/home/.claude/skills/ko/SKILL.md"
+boot --no-adopt demo "${C}/proj"
+expect_code 0
+expect_out "是真資料夾"
+if [ -d "${C}/home/.claude/skills/ko" ] && [ ! -L "${C}/home/.claude/skills/ko" ]; then ok; else bad "ko 應仍是真資料夾"; fi
+if grep -q '使用者自己的 ko' "${C}/home/.claude/skills/ko/SKILL.md" 2>/dev/null; then ok; else bad "ko/SKILL.md 內容應原封不動"; fi
+if has_match "${C}/home/.claude/skills" 'ko.bak-*'; then bad "真資料夾不應備份成 ko.bak-*（備份會被當成另一支 skill 載入）"; else ok; fi
+expect_link "${C}/home/.claude/skills/setup" "${ROOT}/skills/setup"
+mv "${C}/home/.claude/skills/ko" "${C}/moved-ko"
+boot --no-adopt demo "${C}/proj"
+expect_code 0
+expect_link "${C}/home/.claude/skills/ko" "${ROOT}/skills/ko"
+expect_no_out "是真資料夾"
+
 # ───────────────────────────────────────────────────────────── 17. settings 只合併了一部分 → 逐項列出缺的、不列已合併的
 new_case settings-partial
-jq 'del(._comment) | .permissions.ask -= ["Bash(gem install *)"] | del(.hooks.PreToolUse)' \
-  "${ROOT}/user-settings-fragment.json" > "${C}/home/.claude/settings.json"
+write_settings '.permissions.ask -= ["Bash(gem install *)"] | del(.hooks.PreToolUse)'
 boot --no-adopt demo "${C}/proj"
 expect_code 0
 expect_out "還沒合併"

@@ -71,7 +71,7 @@ cd agent-relay-kit
 ./bootstrap.sh my-app ~/projects/my-app
 ```
 
-Replace `my-app` with your project's name and `~/projects/my-app` with the path to that project's folder. The script prints in Chinese: a column of lines starting with `🔗 建立` (link created), `📄 建立` (file copied from a template), or `✅ 已就位` (already in place) means the deployment succeeded. You can run the script again safely; if an old file is already at a target location, it is backed up before the link is made. If the last lines warn that `.claude/settings.local.json` is not gitignored, add that path to your project's `.gitignore` (personal settings stay out of the project's version control).
+Replace `my-app` with your project's name and `~/projects/my-app` with the path to that project's folder. The script prints in Chinese: a column of lines starting with `🔗 建立` (link created), `📄 建立` (file copied from a template), or `✅ 已就位` (already in place) means the deployment succeeded. You can run the script again safely; if an old file is already at a target location, it is backed up before the link is made (a few exceptions are listed in step 3 of `docs/SETUP.md`). If the last lines warn that `.claude/settings.local.json` is not gitignored, add that path to your project's `.gitignore` (personal settings stay out of the project's version control).
 
 Then add `@~/.claude/personal/my-app.md` as the last line of the `CLAUDE.md` in your project's root (same `my-app` as above; create `CLAUDE.md` if it does not exist). This line makes Claude Code load your personal project settings, and it is skipped silently on a teammate's machine that does not have the file. Without it, `/setup` stops and asks you to add it.
 

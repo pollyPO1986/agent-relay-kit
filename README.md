@@ -69,7 +69,7 @@ cd agent-relay-kit
 ./bootstrap.sh my-app ~/projects/my-app
 ```
 
-`my-app` 換成你的專案名稱，`~/projects/my-app` 換成該專案的資料夾路徑。畫面出現一排「🔗 建立」「📄 建立」或「✅ 已就位」就是佈署成功；腳本可以重複執行，目標位置已有舊檔時會先備份再接上。最後出現「`.claude/settings.local.json` 未被 gitignore」的提醒時，把這個路徑加進專案的 `.gitignore`（個人設定不進專案版控）。
+`my-app` 換成你的專案名稱，`~/projects/my-app` 換成該專案的資料夾路徑。畫面出現一排「🔗 建立」「📄 建立」或「✅ 已就位」就是佈署成功；腳本可以重複執行，目標位置已有舊檔時會先備份再接上（少數例外見 `docs/SETUP.md` 第 3 步）。最後出現「`.claude/settings.local.json` 未被 gitignore」的提醒時，把這個路徑加進專案的 `.gitignore`（個人設定不進專案版控）。
 
 接著在專案根目錄的 `CLAUDE.md` 最後一行加上 `@~/.claude/personal/my-app.md`（`my-app` 同上；沒有 `CLAUDE.md` 就新建一個）。這行讓 Claude Code 載入你的專案個人設定，同事的電腦沒有這個檔會直接略過；少了這行，`/setup` 會停下來請你補。
 
