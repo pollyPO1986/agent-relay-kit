@@ -139,7 +139,7 @@ cd ~/projects/agent-relay-kit
 
 （第一個參數＝專案名（有個人層母本目錄時＝它底下的資料夾名），不帶參數會印用法退出；路徑省略時讀該專案 `deploy-target.default`。）它會把制度檔用 symlink 接回專案定位，並建 `~/.claude/CLAUDE.md` 掛上全域個人層。看到一排 `🔗 建立` 或 `✅ 已就位`
 就是成功。這個腳本**可以重複執行**，不會弄壞東西；如果目標位置已有舊檔，會先備份成
-`.bak-<時間>` 再接上。例外是 `~/.claude/skills/` 底下的兩種同名情況，都不會覆蓋，只印 ⚠️ 提醒：①已經有指向別處、而且目標還在的連結（例：別的 skill 庫佈署的同名 skill）；要改用本 repo 的版本，確認那份不再需要後 `rm` 掉該連結再重跑 ②是真資料夾（你自己放的 skill）；不備份的原因是備份會留在 `skills/` 裡，被 Claude Code 當成另一支 skill 載入；要改用本 repo 的版本，把它移到 `~/.claude/skills/` 以外的地方再重跑。
+`.bak-<時間>` 再接上。備份留在原地：專案是 git repo 時，建議在專案的 `.gitignore` 加一行 `*.bak-*`，否則備份會出現在 `git status`（Claude Code 自動加的忽略規則只認 `.claude/settings.local.json` 原檔名）；`settings.local.json` 的備份可能含機密，確認內容後刪掉。備份沒被忽略時，腳本會印 ⚠️ 提醒。例外是 `~/.claude/skills/` 底下的兩種同名情況，都不會覆蓋，只印 ⚠️ 提醒：①已經有指向別處、而且目標還在的連結（例：別的 skill 庫佈署的同名 skill）；要改用本 repo 的版本，確認那份不再需要後 `rm` 掉該連結再重跑 ②是真資料夾（你自己放的 skill）；不備份的原因是備份會留在 `skills/` 裡，被 Claude Code 當成另一支 skill 載入；要改用本 repo 的版本，把它移到 `~/.claude/skills/` 以外的地方再重跑。
 
 跑完後到專案目錄開一個 Claude Code session 打 **`/setup`**：它會確認全域層已填語言、專案層已有筆記路徑（個人層母本已填好的話，`/setup` 只會回報現況、不重問）。
 

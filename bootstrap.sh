@@ -216,7 +216,7 @@ fi
 mkdir -p "${TARGET}/.claude"
 echo "▶ 佈署 ${PROJECT} → ${TARGET}"
 
-# link <symlink 位置> <母本來源>：已正確→跳過；佔位是真檔→備份後換 link
+# link <symlink 位置> <母本來源>：已正確→跳過；佔位是真檔→備份後換 link（備份在 git 專案裡又沒被忽略→警告）
 link() {
   local dst="$1" src="$2"
   if [ ! -e "${src}" ]; then
@@ -230,6 +230,12 @@ link() {
   if [ -e "${dst}" ] || [ -L "${dst}" ]; then
     mv "${dst}" "${dst}.bak-${STAMP}"
     echo "📦 既有檔已備份：${dst}.bak-${STAMP}"
+    # 備份留在 git 專案裡又沒被忽略＝會出現在 git status、可能被一起 commit（settings.local.json 的備份可能含機密）。
+    # Claude Code 自動加的全域忽略只認原檔名 **/.claude/settings.local.json，不含備份檔名。
+    if git -C "$(dirname "${dst}")" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+      && ! git -C "$(dirname "${dst}")" check-ignore -q "${dst}.bak-${STAMP}" 2>/dev/null; then
+      echo "⚠️  上面這份備份在 git 專案裡、沒有被 gitignore：確認內容後刪掉，或在該專案的 .gitignore 加一行 *.bak-*"
+    fi
   fi
   ln -s "${src}" "${dst}"
   echo "🔗 建立：${dst} → ${src}"
