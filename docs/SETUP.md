@@ -30,6 +30,69 @@
 底下一個，內容一行＝該專案主 repo 的路徑。`bootstrap.sh`
 不帶路徑參數時先找 `deploy-target.<主機短名>`（`hostname -s`，同一專案在多台機器路徑不同時用它覆蓋、各機一檔），沒有才讀 `.default`；跑腳本時帶路徑可蓋過兩者。
 
+## 維護者：生效副本與開發副本分開
+
+> 只是使用這套工具包、不改它的人跳過本節：你的 clone 就是生效副本，升級照下方「釘住版本」。
+> 本節是「生效副本／開發副本」做法的全文；`CLAUDE.md`、`docs/RELEASING.md`、`rules/KNOWN_ISSUES.md` 只寫指標。
+
+**為什麼要分開**：symlink 不認分支、也不管有沒有 commit，直接讀資料夾裡的檔。只有一份 clone 時，在裡面改檔、切分支，每次存檔都立即影響所有專案的 session；hook 寫壞一個字，所有視窗的 Bash 指令甚至訊息都會被擋（`rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」條）。
+
+**做法：同一個 repo clone 兩份。**
+
+| 副本 | 誰讀它 | 狀態 | 可以做的事 |
+| --- | --- | --- | --- |
+| 生效副本 | `~/.claude/` 底下的佈署 symlink（bootstrap 從這份跑） | 停在 tag：正式版或 rc（`docs/RELEASING.md` §4），detached HEAD | 只做 `git fetch`、`git checkout <tag>`、跑 `bootstrap.sh`；**不改檔、不開分支** |
+| 開發副本 | 只有你和在這份開 session 的模型 | 跟 master 與 `feature/` 分支 | 改檔、開分支或 worktree、跑測試、開 PR |
+
+- **兩份的資料夾名都要是 `agent-relay-kit`**，放在不同的上層目錄（例：開發副本 `~/projects/agent-relay-kit`、生效副本 `~/projects/live/agent-relay-kit`）。原因：片段的 Read 允許規則比對 `//**/agent-relay-kit/rules/**`，資料夾改名就要跟著改規則（`rules/KNOWN_ISSUES.md` §6）。
+- **怎麼分辨現在是哪一種**：`readlink ~/.claude/agent-relay-rules`。指向開發副本的 `rules/`＝沒分開，照 `rules/KNOWN_ISSUES.md` §3「agent-relay-kit 本身不要開 git worktree」條的限制做事。
+- ❌ 反例：模型要改制度檔時，順著 symlink 找到生效副本的路徑、直接改在那裡——改動立即生效、沒有 PR，下次 `git checkout <tag>` 還可能被擋或被蓋掉。改制度檔一律改開發副本的路徑。
+
+**建立生效副本（一次）**：
+
+```bash
+mkdir -p ~/projects/live
+git clone <本 repo 網址> ~/projects/live/agent-relay-kit
+cd ~/projects/live/agent-relay-kit
+git checkout vX.Y.Z               # 最新的已發佈 tag；Git 提示 detached HEAD 是正常的
+
+# 原本指向開發副本的 skill 連結，bootstrap 不會覆蓋（只印 ⚠️），先移掉。
+# 只刪「指向某份 agent-relay-kit 的 skills/」的連結；別的 skill 庫佈署的同名連結不碰；不動開發副本的檔。
+for s in skills/*/; do
+  d="${HOME}/.claude/skills/$(basename "${s}")"
+  case "$(readlink "${d}")" in */agent-relay-kit/skills/*) rm "${d}" ;; esac
+done
+
+./bootstrap.sh <任一已接入的專案名> [專案主 repo 路徑]   # 使用者層連結只要跑一次就全部改指
+```
+
+驗證（全部符合才算切換完成）：
+
+1. `readlink ~/.claude/agent-relay-rules ~/.claude/agent-relay-hooks ~/.claude/skills/* ~/.claude/agents/*`：本 repo 佈署的每一條都指進生效副本。
+2. `git -C ~/projects/live/agent-relay-kit describe --tags`：印出的是 tag 本身（正式版或 rc），不帶 `-<數字>-g<雜湊>` 尾巴。
+3. 在開發副本改任一 `rules/` 檔（不 commit），`head ~/.claude/agent-relay-rules/<那個檔>` 讀到的內容不變；驗完 `git restore` 改回。
+4. 開新 session：`/ko` 在 skill 清單裡、每則訊息的 hook 提醒照常出現、`sed -i` 仍被指令守門擋下。
+5. 清掉切換留下的備份連結：bootstrap 會把原本指向開發副本的 rules、hooks、agents 連結改名成 `.bak-<時間>`。`find ~/.claude -maxdepth 2 -name '*.bak-*' -type l -exec ls -l {} +` 列出來，確認都指向開發副本後再 `rm`。
+
+**升級（生效副本切到新 tag）**：每次有新的正式版或 rc tag（`docs/RELEASING.md` §4）、而且你想用它時做，步驟同「釘住版本」：
+
+```bash
+cd ~/projects/live/agent-relay-kit
+git fetch --tags origin
+git checkout vX.Y.Z               # 新的 tag
+```
+
+接著照該版 GitHub Release 的「升級須知」做（要重跑 bootstrap 就在這份重跑；rc 沒有升級須知，看 `git log <上一個 tag>..<新 tag>` 自己判斷），再做上面驗證第 4 項。
+
+**回復（新版有問題，切回上一個 tag）**：
+
+```bash
+cd ~/projects/live/agent-relay-kit
+git checkout <上一個 tag>
+```
+
+symlink 不用動，下一個 session 就讀到舊版。新版若要求過重跑 bootstrap 或合併 settings，回復時照該版升級須知反向處理。緊急修正不另立快速路徑：真的等不及發版時，在生效副本 `git fetch` 後直接 `git checkout <修正的 commit>`，發版後再切回正式 tag。
+
 ## 個人層母本目錄
 
 個人層有兩種放法，bootstrap 依「有沒有設環境變數 `PERSONAL_SETTINGS_DIR`」自動判斷：
@@ -179,8 +242,8 @@ permissions.allow、permissions.ask、hooks 三項合併進 ~/.claude/settings.j
 3. 隨便讓它回一句話，回合結束會跳桌面通知（Ghostty／Kitty／iTerm2 內建；沒出現先查 macOS
    系統通知權限有沒有給該終端機 App）＝通知管道正常。
 4. 請它試跑一個
-   `git commit`——終端機跳出權限詢問（inline 確認）＝commit 攔截生效。⚠️ 只攔「以 git
-   commit 開頭」的指令，複合指令攔不到；不自動 commit 的第一道防線是協作協定本身。
+   `git commit`——終端機跳出權限詢問（inline 確認）＝commit 攔截生效。⚠️ 攔截比對的是指令文字，換個寫法就會漏（全文見
+   `rules/KNOWN_ISSUES.md` §1）；不自動 commit 的第一道防線是協作協定本身。
 
 若第 3、4 項沒反應，依序檢查：①第 4 步的使用者層合併做了嗎、改完有重啟 session 嗎；②用 iTerm2 的話，escape-sequence 通知要手動開（位置見 `rules/KNOWN_ISSUES.md` §2）；③其餘見 `rules/KNOWN_ISSUES.md`。
 
@@ -217,7 +280,7 @@ permissions.allow、permissions.ask、hooks 三項合併進 ~/.claude/settings.j
 - ✅ **懷疑 symlink 斷了**——模型突然「不知道制度路由」時，先 `ls -la`
   驗證，斷了就重跑（腳本冪等、重跑不會壞）。
 - ❌
-  **不需要跑**：只是「修改」既有制度檔的內容——symlink 指向不變，母本存檔即生效（新 session 就會讀到）。
+  **不需要跑**：只是「修改」既有制度檔的內容——symlink 指向不變，母本存檔即生效（新 session 就會讀到）。生效副本與開發副本分開的維護者，改的是開發副本，要等發版、生效副本切到新 tag 才生效（見上方「維護者：生效副本與開發副本分開」）。
 
 > **改了 `bootstrap.sh` 本身之後**：先跑 `bash tests/run-bootstrap-smoke.sh`（本 repo 根目錄；全在暫存目錄裡跑，不碰你的 `~/.claude`、個人層母本與專案；預設用 `/bin/bash` 執行 bootstrap，macOS 上就是內建 bash 3.2）。全綠再開 PR；CI 會在 Linux 與 macOS 各跑一次。
 

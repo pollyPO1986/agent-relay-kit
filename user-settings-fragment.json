@@ -1,5 +1,5 @@
 {
-  "_comment": "使用者層（~/.claude/settings.json）設定片段——新機手動合併下面三個鍵（permissions.allow、permissions.ask、hooks），不要整檔覆蓋（那裡還有 model／effortLevel／statusLine 等個人設定）。本說明只是索引：每組設定的行為與設計全文住在括號裡指的權威檔，要改行為就改那裡，不要在這裡寫第二份。①permissions.ask：攔 git commit（2 條）＋安裝指令前綴（10 條）；只攔以該前綴開頭的指令，複合指令攔不到（rules/LOCAL_TOOLBOX.md §2、rules/KNOWN_ISSUES.md §1）。②hooks.PreToolUse：Bash 指令守門 bash-guard.sh（hooks/README.md §8）。③hooks.PostCompact＋hooks.SessionStart 的 compact 那組：HANDOFF 自動快照與壓縮後提醒（hooks/README.md §1～§5；屬筆記模組，不想要可刪這兩段）。④hooks.SessionStart 的 startup|resume|clear 那組＋hooks.UserPromptSubmit：需求卡注入與語言提醒 task-card-session.sh（hooks/README.md §6）。⑤同一組 SessionStart 的 secret-scan-session.sh：開場機密掃描（hooks/README.md §7）。⑥permissions.allow：讓模型讀 bootstrap 佈署在 ~/.claude/agent-relay-rules、~/.claude/agent-relay-hooks 的檔不跳權限詢問；經 symlink 讀檔時連結路徑與目標路徑都要允許，所以連結兩條、目標兩條（//**/agent-relay-kit/…），repo clone 成別的資料夾名時目標那兩條要跟著改（rules/KNOWN_ISSUES.md §6）。所有 hook 的 command 都走 bootstrap 佈署的固定入口 $HOME/.claude/agent-relay-hooks/，新機不用改路徑。通知不在本檔：走 Claude Code 內建自動偵測（rules/KNOWN_ISSUES.md §2）。維護：改使用者層 settings 的這三個鍵之後同步本檔（rules/MAINTENANCE_AND_LETTER.md §一-4）。",
+  "_comment": "使用者層（~/.claude/settings.json）設定片段——新機手動合併下面三個鍵（permissions.allow、permissions.ask、hooks），不要整檔覆蓋（那裡還有 model／effortLevel／statusLine 等個人設定）。本說明只是索引：每組設定的行為與設計全文住在括號裡指的權威檔，要改行為就改那裡，不要在這裡寫第二份。①permissions.ask：攔 git commit（2 條）、難回復的 git／gh 動作（git merge、git reset --hard、gh pr merge，4 條）＋安裝指令前綴（10 條）；比對的是指令文字，複合指令攔得到、換個寫法就漏（rules/COLLABORATION_PROTOCOLS.md §1、rules/LOCAL_TOOLBOX.md §2、rules/KNOWN_ISSUES.md §1）。②hooks.PreToolUse：Bash 指令守門 bash-guard.sh（hooks/README.md §8）。③hooks.PostCompact＋hooks.SessionStart 的 compact 那組：HANDOFF 自動快照與壓縮後提醒（hooks/README.md §1～§5；屬筆記模組，不想要可刪這兩段）。④hooks.SessionStart 的 startup|resume|clear 那組＋hooks.UserPromptSubmit：需求卡注入與語言提醒 task-card-session.sh（hooks/README.md §6）。⑤同一組 SessionStart 的 secret-scan-session.sh：開場機密掃描（hooks/README.md §7）。⑥permissions.allow：讓模型讀 bootstrap 佈署在 ~/.claude/agent-relay-rules、~/.claude/agent-relay-hooks 的檔不跳權限詢問；經 symlink 讀檔時連結路徑與目標路徑都要允許，所以連結兩條、目標兩條（//**/agent-relay-kit/…），repo clone 成別的資料夾名時目標那兩條要跟著改（rules/KNOWN_ISSUES.md §6）。所有 hook 的 command 都走 bootstrap 佈署的固定入口 $HOME/.claude/agent-relay-hooks/，新機不用改路徑。通知不在本檔：走 Claude Code 內建自動偵測（rules/KNOWN_ISSUES.md §2）。維護：改使用者層 settings 的這三個鍵之後同步本檔（rules/MAINTENANCE_AND_LETTER.md §一-4）。",
   "permissions": {
     "allow": [
       "Read(~/.claude/agent-relay-rules/**)",
@@ -10,6 +10,10 @@
     "ask": [
       "Bash(git commit)",
       "Bash(git commit *)",
+      "Bash(git merge *)",
+      "Bash(git reset --hard)",
+      "Bash(git reset --hard *)",
+      "Bash(gh pr merge *)",
       "Bash(brew install *)",
       "Bash(npm install -g *)",
       "Bash(npm install --global *)",

@@ -7,7 +7,7 @@
 
 你改了下面任何一處，就是維護者，改完要跑對應的測試：
 
-- 改了 `hooks/` → `run-bash-guard-tests.sh`、`run-hook-tests.sh`。改 hook 要在 worktree 改、測試全過才合回，做法見 `rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」條。
+- 改了 `hooks/` → `run-bash-guard-tests.sh`、`run-hook-tests.sh`。改 hook 要在碰不到線上的地方改（生效副本與開發副本分開時＝開發副本；沒分開時＝worktree）、測試全過才合回，做法見 `rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」條。
 - 改了 `bootstrap.sh` → `run-bootstrap-smoke.sh`。
 - 改了 `tools/` → 直接跑那支工具確認結果（例：`node tools/checkDocRefs.mjs --workflow .`）；這個資料夾沒有 `tools/` 的測試。
 

@@ -13,10 +13,24 @@
   生成的 settings 快照只含 MCP 設定**，不含 hooks／permissions（實測 93
   bytes）。所以：需要「到處都生效」的設定一律放**使用者層
   `~/.claude/settings.json`**；專案層只放 allow 清單與 MCP。bootstrap.sh 會把 worktree 快照接回母本 symlink（維持單源，非必需保險）。
-- **`permissions.ask` 只攔「以該前綴開頭」的指令。** `Bash(git commit *)` 攔得住
-  `git commit -m "..."`，攔不住 `git add -A && git commit -m "..."`
-  這種複合指令。所以「不自動 commit」的第一道防線永遠是協定本身（COLLABORATION_PROTOCOLS
-  §1），ask 只是輔助網。
+- **`permissions.ask` 會拆開複合指令逐段比對，但比的是指令文字，換個寫法就漏。** 本條是 ask 攔截行為的全文，其他檔只寫指標。
+  - 機制（官方 permissions 文件）：ask／deny 規則遇到 `&&`、`||`、`;`、`|`、`&`、換行會拆段，任一段符合就攔；同一頁也寫明規則比對的是指令文字、不是安全邊界（官方例：`Bash(git push *)` 擋不住 `git -C . push`）。
+  - 實測（Claude Code 2.1.337，自動模式，拋棄式 repo，有沒有跳詢問由使用者看畫面確認）：
+
+    | 指令 | 規則 | 跳詢問？ |
+    | --- | --- | --- |
+    | `git commit --dry-run` | `Bash(git commit *)` | ✅ 跳 |
+    | `cd <repo> && git add x && git commit -m t` | 同上 | ✅ 跳 |
+    | `cd <repo>; git add x; git commit -m t` | 同上 | ✅ 跳 |
+    | `git -C <repo> commit -m t` | 同上 | ❌ 沒跳（不以 `git commit` 開頭） |
+    | `git merge -h`、`cd <repo> && git merge -h` | `Bash(git merge *)` | ✅ 都跳 |
+    | `git reset --hard -h`、`cd <repo> && git reset --hard`、`cd <repo> && git reset --hard HEAD` | `Bash(git reset --hard)`、`Bash(git reset --hard *)` | ✅ 都跳 |
+    | `gh pr merge --help`、`cd <repo> && gh pr merge --help` | `Bash(gh pr merge *)` | ✅ 都跳 |
+    | `GH_CONFIG_DIR=<路徑> gh pr merge --help`（環境變數前綴） | 同上 | ✅ 跳 |
+    | `git -C <repo> reset --hard -h` | 無規則符合 | ⚠️ 跳了，但推測是自動模式自己判斷 `reset --hard` 有風險，不是規則攔到：同樣的 `git -C` 寫法在 `commit` 沒跳。一般模式下未測，**不要當成攔得到** |
+
+  - 所以：①ask 擋得住「照常寫法」的誤觸，包括複合指令與環境變數前綴 ②擋不住換了寫法的同一動作：把 git 全域選項放在子指令前面（實測 `git -C <路徑> commit`、官方例 `git -C . push`），同理推測 `git -C <路徑> reset --hard`、`git -C <路徑> merge` 也漏；這類漏擋是已知限制、不是要修的 bug，`git merge`、`git reset --hard`、`gh pr merge` 三組規則是防呆、不是安全邊界 ③裸寫的指令另寫一條不帶 ` *` 的規則（`Bash(git commit)`、`Bash(git reset --hard)`）：「只有帶 ` *` 那條時，裸寫會不會漏」本機沒有單獨驗證，兩條都放最保險 ④「不自動 commit」「不持久化安裝」的第一道防線永遠是協定本身（`COLLABORATION_PROTOCOLS.md` §1、`LOCAL_TOOLBOX.md` §2），ask 只是輔助網。
+  - 重驗：Claude Code 升級後，在拋棄式 repo 重跑上表四條，請使用者看畫面確認有沒有跳詢問（自動模式下指令通過時，模型分不出「沒跳」和「跳了被放行」）。
 - **改 `~/.claude/settings.json`
   會觸發 harness 的自我修改防護**，模型需要使用者當次明確授權才能改（實測被擋）。這是特性不是 bug——備份後授權即可。
 - **hooks 內寫死的檔案路徑不在任何同步掃描範圍，改名即靜默失效（踩坑）**：筆記主檔改名
@@ -71,7 +85,7 @@
   - 查法：`ls -l <專案>/.claude/settings.local.json` 有箭頭＝symlink，這條就適用。重驗機制：`strings "$(readlink -f "$(command -v claude)")" | grep -c SymlinkWriteRefusedError`，大於 0 代表這一版還有拒寫機制。
   - 相關：§1「settings 明文機密」條寫的「規則存到 git repo root 的 `settings.local.json`」，在 symlink 佈署的專案會落到本條的拒寫。
 - **agent-relay-kit 本身不要開 git
-  worktree**：佈署 symlink 以絕對路徑指向主 checkout，worktree 上的修改不會生效（改了沒反應的鬼打牆）。例外：以 `hooks/`、`tests/`、`tools/` 為主的工作反而要在 worktree 做（同批順帶改的說明文件一起在 worktree 改）。這幾類都有測試或能單獨執行，worktree 不生效正好讓半成品不影響線上；做法見 §4「hook 腳本有語法錯誤」條。在主 checkout 裡切分支沒問題，但切出期間分支內容就是線上內容；什麼時候開分支見 repo `CLAUDE.md`「分支看大小分流」。
+  worktree（只適用於生效副本與開發副本沒分開時）**：先 `readlink ~/.claude/agent-relay-rules`——指向別的資料夾＝已分開，本條不適用，開發副本裡開 worktree、切分支都不影響其他 session（做法全文見 `docs/SETUP.md`「維護者：生效副本與開發副本分開」）。指向主 checkout 的 `rules/`＝沒分開，照下面做：佈署 symlink 以絕對路徑指向主 checkout，worktree 上的修改不會生效（改了沒反應的鬼打牆）。例外：以 `hooks/`、`tests/`、`tools/` 為主的工作反而要在 worktree 做（同批順帶改的說明文件一起在 worktree 改）。這幾類都有測試或能單獨執行，worktree 不生效正好讓半成品不影響線上；做法見 §4「hook 腳本有語法錯誤」條。在主 checkout 裡切分支沒問題，但切出期間分支內容就是線上內容；什麼時候開分支見 repo `CLAUDE.md`「分支看大小分流」。
 
 ## 4. Shell 腳本相關
 
@@ -79,15 +93,15 @@
   `「$PROJECT」`）會把該字元誤併進變數名，`set -u` 下炸 unbound
   variable（bootstrap.sh 實測）。腳本內變數一律寫
   `${VAR}`，尤其前後有中文時。
-- **hook 腳本有語法錯誤＝所有 session 被擋（Bash 指令被擋，或連訊息都送不出去）**：bash 遇到語法錯誤會以 exit 2 結束（實測，`/bin/bash` 3.2）。腳本裡的 `set -e`、`trap 'exit 0' ERR` 都攔不到，因為語法錯誤發生在那幾行執行之前。hooks 經 symlink 即時生效，壞一個字就影響**所有專案、所有視窗**。exit 2 的後果看 hook 掛在哪個事件（官方 hooks 文件「Exit code 2 behavior per event」）：
+- **hook 腳本有語法錯誤＝所有 session 被擋（Bash 指令被擋，或連訊息都送不出去）**：bash 遇到語法錯誤會以 exit 2 結束（實測，`/bin/bash` 3.2）。腳本裡的 `set -e`、`trap 'exit 0' ERR` 都攔不到，因為語法錯誤發生在那幾行執行之前。hooks 經 symlink 讀「被佈署的那份」的檔，那份壞一個字就影響**所有專案、所有視窗**。生效副本與開發副本分開時（`docs/SETUP.md`「維護者：生效副本與開發副本分開」），開發副本的半成品碰不到線上，風險只剩「壞掉的版本被發版、生效副本切過去」，下面的預防照做、救回改成把生效副本切回上一個 tag。exit 2 的後果看 hook 掛在哪個事件（官方 hooks 文件「Exit code 2 behavior per event」）：
   - `PreToolUse`（`bash-guard.sh`）：「Blocks the tool call」→ 每一條 Bash 指令都被擋，包括想拿來修它的那條。
   - `UserPromptSubmit`（`task-card-session.sh`）：「Blocks the prompt」→ 訊息送不出去，模型叫不動。
   - `SessionStart`、`PostCompact`（`handoff-remind.sh`、`secret-scan-session.sh`、`handoff-autosnapshot.sh`）：「Shows stderr to user only」→ 不擋，但那支 hook 的功能失效。
   - 危害看壞在哪裡：檔案剛好截斷在語法完整的地方時，腳本跑到一半就 exit 0，守門靜默失效、不擋（實測）。所以「沒被擋」不代表 hook 正常，要跑測試才知道。
-  - 預防（怎麼改 hook）：在 worktree 改。這是本 repo「不開 worktree」的例外（§3），範圍＝`hooks/`、`tests/`、`tools/`。建法照 `COLLABORATION_PROTOCOLS.md` §5。worktree 裡跑 `bash tests/run-bash-guard-tests.sh`、`bash tests/run-hook-tests.sh`、`bash tests/run-bootstrap-smoke.sh`（測試以相對路徑找 hook，測的是 worktree 那份；主 checkout 那份不受影響），三支全過才開 PR。合回並在主 checkout `git pull --ff-only` 之後才生效；生效後在真實 session 驗一次：送一則訊息（需求卡提醒有出現、訊息沒被擋）、跑一條 Bash 指令（沒被擋）。
-  - 不開 worktree 的小修（例：只改註解）：先在暫存副本改好、`bash -n <副本>`（只檢查語法、不執行）通過，再用一次 Write 覆蓋主 checkout 的檔，接著跑上面三支測試。不要在主 checkout 的檔上分好幾次 Edit：每次存檔都立即生效，中間狀態可能就是語法錯誤。
-  - 救回，看壞的是哪支：①只有 Bash 被擋（`bash-guard.sh`）：Edit／Write 工具不經過 Bash hook，叫模型用 Edit 改回 ②連訊息都送不出去（`task-card-session.sh`）：模型叫不動，只能由使用者自己用編輯器改回（還沒 commit 的話，也可以在終端機用 `git -C <本 repo> restore hooks/<檔>` 還原），或暫時從 `~/.claude/settings.json` 拿掉那條 command，再開新 session。
-  - 為什麼開分支擋不住：hook 透過 symlink 讀主 checkout 的實體檔，不認分支、也不管有沒有 commit。在主 checkout 開分支改 hook，半成品立即對所有 session 生效。
+  - 預防（怎麼改 hook）：副本分開時，在開發副本改（分支或 worktree 都可），三支測試全過才開 PR；發版、生效副本切到新 tag 之後，在真實 session 做下面的生效後驗證。副本沒分開時在 worktree 改。這是本 repo「不開 worktree」的例外（§3），範圍＝`hooks/`、`tests/`、`tools/`。建法照 `COLLABORATION_PROTOCOLS.md` §5。worktree 裡跑 `bash tests/run-bash-guard-tests.sh`、`bash tests/run-hook-tests.sh`、`bash tests/run-bootstrap-smoke.sh`（測試以相對路徑找 hook，測的是 worktree 那份；主 checkout 那份不受影響），三支全過才開 PR。合回並在主 checkout `git pull --ff-only` 之後才生效；生效後在真實 session 驗一次：送一則訊息（需求卡提醒有出現、訊息沒被擋）、跑一條 Bash 指令（沒被擋）。
+  - 副本沒分開、又不開 worktree 的小修（例：只改註解）：先在暫存副本改好、`bash -n <副本>`（只檢查語法、不執行）通過，再用一次 Write 覆蓋主 checkout 的檔，接著跑上面三支測試。不要在主 checkout 的檔上分好幾次 Edit：每次存檔都立即生效，中間狀態可能就是語法錯誤。
+  - 救回，看壞的是哪支（副本分開時，最快的救法是使用者在終端機把生效副本 `git checkout <上一個 tag>`，再開新 session）：①只有 Bash 被擋（`bash-guard.sh`）：Edit／Write 工具不經過 Bash hook，叫模型用 Edit 改回 ②連訊息都送不出去（`task-card-session.sh`）：模型叫不動，只能由使用者自己用編輯器改回（還沒 commit 的話，也可以在終端機用 `git -C <本 repo> restore hooks/<檔>` 還原），或暫時從 `~/.claude/settings.json` 拿掉那條 command，再開新 session。
+  - 為什麼開分支擋不住（副本沒分開時）：hook 透過 symlink 讀主 checkout 的實體檔，不認分支、也不管有沒有 commit。在主 checkout 開分支改 hook，半成品立即對所有 session 生效。
 - **`grep -r` 預設不跟隨 symlink**：對「底下全是 symlink」的目錄（例：工具建的快取連結層）用 Bash `grep -r`，命中恆為 0，是假的「查無」。要搜就改用 `grep -R`，或直接 grep 連結指向的真實路徑；Claude Code 的 Read／Grep 工具會跟隨 symlink，不受影響。
 - **Bash 工具的 shell 是登入 shell（作者機器是 zsh），不一定是 bash**：沒加引號的變數不拆字、`BASH_REMATCH`／`PIPESTATUS` 是空的、`echo` 解譯反斜線、萬用字元比對不到就整行不跑——都不報錯或不像錯誤。規則與對照表只住 `LOCAL_TOOLBOX.md` §2-1。
 
@@ -178,3 +192,6 @@
 | 2026-12-09 | §1「settings 明文機密」偵測範圍補 MCP 設定檔（`~/.claude.json`、專案 `.mcp.json`；官方 MCP 文件 installation scopes），手動全掃一併涵蓋。 |
 | 2026-12-09 | §4 新增「hook 腳本有語法錯誤＝所有 session 的 Bash 全被擋」：bash 語法錯誤 exit 2（實測）被當成擋下；預防（`bash -n`＋兩支測試）與救回（Edit 工具、暫時拿掉 hook）。 |
 | 2026-12-09 | §4「hook 腳本有語法錯誤」改寫：後果依事件分列（官方 hooks 文件 exit 2 表格：`UserPromptSubmit`＝訊息送不出去、`PreToolUse`＝Bash 全擋、`SessionStart`／`PostCompact`＝只顯示 stderr），補「截在語法完整處＝靜默失效」、`set -e`／`trap` 攔不到語法錯誤；預防改為在 worktree 改、三支測試全過才合回，小修走暫存副本＋`bash -n`＋一次 Write；救回分「只有 Bash 被擋」與「訊息送不出去（只能使用者手動修或拿掉 hook）」。§3 worktree 禁令加 `hooks/`、`tests/`、`tools/` 例外。§4 新增 zsh 指標條（全文住 `LOCAL_TOOLBOX.md` §2-1）。緣起：跨窗派工查證三條踩坑，原救法「用 Edit 改回」在需求卡 hook 壞掉時不成立。 |
+| 2026-12-10 | §1「`permissions.ask` 只攔以該前綴開頭的指令」改寫成「會拆開複合指令逐段比對，但比的是指令文字，換個寫法就漏」：官方 permissions 文件（拆段分隔符、非安全邊界）＋實測表（Claude Code 2.1.337、自動模式：`&&`、`;` 串接都跳詢問，`git -C` 沒跳）＋重驗法；本條定為 ask 行為的全文，`COLLABORATION_PROTOCOLS.md` §1、`LOCAL_TOOLBOX.md` §2、`docs/CONCEPTS.md`、`docs/SETUP.md`、`user-settings-fragment.json` 改指標。緣起：事前驗屍發現舊說法與官方文件不符，派工實測。 |
+| 2026-12-10 | §1 ask 條實測表補 `git merge`、`git reset --hard`、`gh pr merge` 三組（新增到 `user-settings-fragment.json` 的 4 條規則：單獨、複合、環境變數前綴形式都跳詢問）；`git -C … reset --hard` 也跳了，但推測是自動模式自己的判斷，標明不要當成攔得到；補「全域選項放前面會漏」「裸寫另寫一條規則」兩點。緣起：事前驗屍派工，防紅燈 PR 被自動合併。 |
+| 2026-12-10 | §3「agent-relay-kit 本身不要開 git worktree」條加適用條件：先 `readlink ~/.claude/agent-relay-rules`，生效副本與開發副本分開時本條不適用；§4「hook 腳本有語法錯誤」條補副本分開時的風險（只剩壞版本被發版）、預防（開發副本改、測試全過、發版後驗）、救回（生效副本切回上一個 tag），沒分開時的做法加註適用條件。做法全文住 `docs/SETUP.md`「維護者：生效副本與開發副本分開」。緣起：事前驗屍派工，生效中的制度與開發副本分開。 |
