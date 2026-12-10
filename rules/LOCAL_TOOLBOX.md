@@ -13,7 +13,7 @@
 ## 2. 硬禁令與慣例
 
 - **禁止任何持久化安裝**：`brew install`、`npm install -g`、`pip`／`pip3 install`、`uv tool install`、`cargo install`、`gem install`、`curl ... | sh` 類安裝腳本——全部走 §1 第 3 條提案流程。歷史教訓：曾有 Agent 為找檔案擅裝全域 Python 3，與使用者的 uv 管理習慣衝突。
-  - 輔助網：使用者層 `~/.claude/settings.json` `permissions.ask` 已攔上述安裝指令前綴（10 條）。⚠️ 與 git commit 攔截同限制——只攔前綴、複合指令（`cd x && brew install y`）與 `curl | sh` 攔不到，**第一道防線是本檔禁令本身**（詳 `KNOWN_ISSUES.md` §1）。
+  - 輔助網：使用者層 `~/.claude/settings.json` `permissions.ask` 已攔上述安裝指令前綴（10 條）。⚠️ 與 git commit 攔截同限制——比對的是指令文字，換個寫法就漏；`curl | sh` 類安裝腳本不在清單裡、本來就攔不到，**第一道防線是本檔禁令本身**（行為全文見 `KNOWN_ISSUES.md` §1）。
 - **Python 一律走 uv 生態**：`uv run`／`uvx`；**禁止裸呼叫 `python3`、禁止 pip**——機器上有系統內建的 `python3`，但它不是給 Agent 用的入口。
   - ⚠️ **「裸呼叫」含臨時一行式**：`python3 -c "import json; ..."` 解析 JSON 也算違規——這是實際高頻失效樣態（模型不覺得這是「工具選擇」問題）。臨時 JSON 解析一律用白名單的 `jq`；真需要 Python 才 `uv run`。
   - 輔助網：使用者層 PreToolUse hook（`hooks/bash-guard.sh`）會 deny 指令起始位置的 `python`／`python3` token（攔得到複合指令；grep 內容、檔名含 python 不誤傷）。第一道防線仍是本禁令。
@@ -115,3 +115,4 @@
 | 2026-11-30 | 保鮮掃描修正：§2 Python 條的機器狀態改成「系統內建的 `python3`」（原寫的 brew python 已不在）。 |
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
 | 2026-12-09 | §2 寫檔路由第 3 級 `sd` 改寫：只做單行、預設逐行（跨行要 `-A`，沒比對到時結束碼 0 且不改檔）、預設加 `-F`（不加時 `$5` 變空、表格列塞滿檔案）、`-` 開頭加 `--`、改完用 `git diff --stat`／`rg -c` 確認（`-p` 沒比對到也印原檔）、`rg` 守門寫法、版本坑（v1.1.0 標籤 `Cargo.toml` 仍寫 1.0.0，CHANGELOG 把 #328 列在 Unreleased）；§3 `sd` 列同步。新增 §2-1「Bash 工具的 shell 不一定是 bash」（官方 env-vars `CLAUDE_CODE_SHELL`）：硬規則（清單用陣列或 `while IFS= read -r`）、不一律包 `bash -c`、萬用字元加引號、靜默出錯對照表 6 列。皆於暫存目錄實測（sd 1.1.0、zsh 5.9）。緣起：跨窗派工查證「sd 多行靜默不套用」「zsh 不拆變數清單」兩條踩坑。 |
+| 2026-12-10 | §2 安裝禁令輔助網條：舊說法「複合指令攔不到」實測已不成立，改寫並指向 `KNOWN_ISSUES.md` §1 全文；`curl \| sh` 註明本來就不在清單。 |

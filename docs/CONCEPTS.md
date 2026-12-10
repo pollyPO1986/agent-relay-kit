@@ -113,9 +113,8 @@ agent-relay-kit/
    skill 檔，發現內容過期**禁止手改**（下次工具更新會整份覆蓋、白改），正確做法是列入「重生成清單」請使用者重跑工具。
    **專案自己手寫**、已入專案版控的 skill，跟一般專案文件一樣直接改。哪些是工具生成的、怎麼分辨，寫在該專案的個人層。
    本 repo 的**手寫制度檔**（`rules`／`skills` 底下各 `.md`）也一律直接改母本。
-8. **commit 攔截只是「輔助網」，別當保險**：使用者層 `permissions.ask` 只攔「以
-   `git commit` 開頭」的指令，複合指令（如
-   `git add && git commit`）**攔不到**。不自動 commit 的第一道防線是協定本身（`rules/COLLABORATION_PROTOCOLS.md`
+8. **commit 攔截只是「輔助網」，別當保險**：使用者層 `permissions.ask` 比對的是指令文字，換個寫法（如
+   `git -C <路徑> commit`）就**攔不到**（行為全文見 `rules/KNOWN_ISSUES.md` §1）。不自動 commit 的第一道防線是協定本身（`rules/COLLABORATION_PROTOCOLS.md`
    §1）——看到「已攔」兩字別誤讀成「系統會全擋、我可以放心跑」。
 9. **制度會過期，靠 `/audit-workflow`
    保鮮**：milestone 收尾／換 phase／大改 harness 後跑一次——建事實清單→逐檔比對→物證驗證→分級回報，**拍板才修**；結果落帳於該專案的狀態權威檔（＝下次掃描起點；沒有落帳位置的專案下次全量重掃）。權威：`rules/MAINTENANCE_AND_LETTER.md`

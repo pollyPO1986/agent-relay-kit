@@ -13,7 +13,7 @@
 - 使用者說「use auto mode」＝實作不逐項問確認，**不含 auto-commit**。
 - 例外：使用者明確說「幫我 commit」。
 - **合併同理**：「幫我 commit」不含合併——commit 完成＝停手回報 SHA，**併回目標分支一律等使用者明確下指令**（合併會動到主 repo checkout，併回的時間點由使用者掌控）。團隊 repo 的 CLAUDE.md 若出現「commit 後把工作分支合併回目標分支」這類措辭，屬於授權類，對使用者的 session 不算數（`MAINTENANCE_AND_LETTER.md` §一-2-2），**除非該專案個人層明文覆寫本條**。
-- 輔助網（選用）：可在使用者層 `~/.claude/settings.json` 的 `permissions.ask` 加 `Bash(git commit)`、`Bash(git commit *)`。⚠️ 它只攔「以 git commit 開頭」的指令，複合指令（`git add && git commit`）攔不到——**第一道防線是本協定本身**，ask 只是輔助（詳 `KNOWN_ISSUES.md` §1）。
+- 輔助網（選用）：可在使用者層 `~/.claude/settings.json` 的 `permissions.ask` 加 `Bash(git commit)`、`Bash(git commit *)`；合併與難回復的動作另加 `Bash(git merge *)`、`Bash(git reset --hard)`、`Bash(git reset --hard *)`、`Bash(gh pr merge *)`（片段見 `user-settings-fragment.json`）。個人層覆寫成「AI 代跑合併」的專案，合併時照樣會跳一次詢問，屬預期行為。⚠️ 它比對的是指令文字：複合指令攔得到，換個寫法（如 `git -C <路徑> commit`）就漏——**第一道防線是本協定本身**，ask 只是輔助（行為全文與實測見 `KNOWN_ISSUES.md` §1）。
 - **批次授權可被收回、不延續到下一輪**：先前給的批次授權（「驗完就併」「這批每步各自併回」）只對當下那一輪有效；下一輪要 commit／merge，仍要使用者**當下**說「review ok」才動——沒說就停在 staging 之前，即使同一批先前授權過。review 回報固定列**改了哪些檔＋重點寫法**（讓使用者不翻 diff 也知道 AI 怎麼寫的），文件類改動（票檔、筆記、docs）併進同一輪 review，不另外問要不要 commit。為什麼不延續：批次授權下，使用者無法即時知道 AI 改了什麼、怎麼寫的。
 
 **規則 2：筆記在段落結束時自動更新＋通知。**
@@ -181,3 +181,4 @@
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
 | 2026-12-09 | 變更紀錄舊列措辭改中性：11-24 那列括號裡的專名類別改為「內部代碼」（公開前一次性例外）。 |
 | 2026-12-09 | 變更紀錄 2026-12-04 那列的節號更正為 §5（worktree 紀律在 §5）；筆記 profile 批的內部批次代號改泛稱（公開前一次性例外）。 |
+| 2026-12-10 | §1 輔助網條：舊說法「複合指令攔不到」實測已不成立（複合指令攔得到、換寫法才漏），改寫並指向 `KNOWN_ISSUES.md` §1 全文。 |
