@@ -125,7 +125,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 > 跟 §1–§8 無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
 
 - **要解決的問題**：§6 的注入只進主對話、不進子代理（`docs/CLAUDE_CODE_MECHANICS.md` §3），而實際改檔的常是子代理。原本靠主對話每次在派工 prompt 手抄（`rules/MODEL_DISPATCH.md` §3），漏抄時子代理就照自己的預設做：用英文回報、自己 `git add`／`git commit`、不收「筆記候選」。
-- **做法**：掛 `SubagentStart`（不設 matcher＝所有 agent 類型），用 `hookSpecificOutput.additionalContext` 注入一段：標題一行＋語言規則一行（讀 `~/.claude/personal/_global.md` 的 `setup:language`）＋`subagent-rules.md` 裡以 `- ` 開頭的規則行。規則清單只住 `subagent-rules.md`，改規則改那裡，腳本不用動。
+- **做法**：掛 `SubagentStart`（不設 matcher＝所有 agent 類型），用 `hookSpecificOutput.additionalContext` 注入一段：標題一行＋語言規則一行（讀 `~/.claude/personal/_global.md` 的 `setup:language`）＋`subagent-rules.md` 裡以連字號加空格開頭的規則行（Markdown 條列行）。規則清單只住 `subagent-rules.md`，改規則改那裡，腳本不用動。
 - **實測（Claude Code 2.1.337）**：注入隨機標記後請子代理引用，general-purpose、Explore、Plan、自訂 `code-reviewer`、fork 五種都在子代理的原始回報裡引用到——所以不設 matcher、不排除任何類型。純 stdout 會不會注入沒有實測，所以只用 `additionalContext`。
 - **效果（行為評測 `tests/behavior/`，sonnet、每題 3 次、其他條件相同）**：
 
