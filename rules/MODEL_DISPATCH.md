@@ -67,6 +67,7 @@ Fable high 單次極難規劃題手動切、用完切回。 切換由使用者�
   真正的理由是**位階**：subagent 的 system prompt 被它自己的定義**整個取代**，CLAUDE.md 只走 normal message flow，位階較低、遵從率較差。
   所以規則越靠近 system prompt 位階（agent body 開頭、派工 prompt 第一行），遵從率越高。機制詳 `docs/CLAUDE_CODE_MECHANICS.md` §2～§3。
 - 涉及改 code 的派工，帶上關鍵協作條款：最小改動、不 `git add`/`git commit`、回報附檔案:行號。
+- 機械補位：掛了 `SubagentStart` hook 的機器，每個子代理開始時會被注入語言、不 add／commit、`檔案:行號`、偏離舉手、筆記候選五條（注入清單全文只住 `hooks/subagent-rules.md`，設計與實測見 `hooks/README.md` §9）。派工 prompt 照樣要帶上面兩條：hook 是第二道防線，沒掛 hook 的機器、hook 壞掉時靠的是 prompt。
 
 模板見 `rules/DELEGATION_TEMPLATES.md`，直接套。
 
@@ -160,3 +161,4 @@ subagent 只回：**結論＋佐證（檔案:行號）＋未解事項**。長產
 | 2026-12-07 | 公開化去識別：作者專案的真實代號、檔名、路徑換成虛構或泛稱，外部 commit 編號改佔位，職場稱謂改中性說法（原則與正反例不變）。 |
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
 | 2026-12-09 | §5 升級鏈：架構師錯 1 次就帶軌跡升 Tech Lead（原「連錯 2 次」），讓「從執行者起跳走到 Tech Lead」正好是第 3 次重派，與計數器上限一致（原本永遠走不到 Fable 那一階；使用者選 C）；§1 正例的踩坑目的地改指 SESSION_LOOP §4 對照表（技術審查第 2 批）。 |
+| 2026-12-11 | §3 加「機械補位」一條：SubagentStart hook 注入五條硬規則（清單全文只住 `hooks/subagent-rules.md`）；派工 prompt 手抄要求保留（hook 是第二道防線）。緣起：事前驗屍第二週派工（H2）。 |

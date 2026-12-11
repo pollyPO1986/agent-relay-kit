@@ -1,6 +1,6 @@
-# hooks/ — HANDOFF 自動快照與壓縮後提醒（筆記模組的 hooks）＋需求卡注入＋開場機密掃描＋Bash 指令守門
+# hooks/ — HANDOFF 自動快照與壓縮後提醒（筆記模組的 hooks）＋需求卡注入＋開場機密掃描＋Bash 指令守門＋子代理硬規則注入
 
-> **這份檔案是什麼**：`hooks/` 底下 HANDOFF 三支腳本的用途、設計緣由、為什麼是兩支、怎麼開關與驗收（§1–§5）；需求卡注入 hook 見 §6、開場機密掃描見 §7、Bash 指令守門見 §8。
+> **這份檔案是什麼**：`hooks/` 底下 HANDOFF 三支腳本的用途、設計緣由、為什麼是兩支、怎麼開關與驗收（§1–§5）；需求卡注入 hook 見 §6、開場機密掃描見 §7、Bash 指令守門見 §8、子代理硬規則注入見 §9。
 > **寫給誰**：日後想知道「這些 hook 在幹嘛、能不能拆」的人（含較弱模型）。
 > **權威分工**：HANDOFF 的格式與硬規則住 `rules/COLLABORATION_PROTOCOLS.md` §3；hook 的掛載設定住
 > `user-settings-fragment.json`（鏡像）與 `~/.claude/settings.json`（live）；本檔只講「為什麼這樣設計」。
@@ -76,6 +76,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
   - 印什麼：讀 `~/.claude/personal/_global.md` 的 `setup:language`（`/setup` 寫入）。`zh-TW`＝「🌐 全程使用正體中文（台灣）回覆，表格、條列、工具作業後的回報也一樣；若你正用英文，立即切回。」；其他代碼＝`🌐 Always reply in <代碼> (setup:language).`；值是 `TODO`、檔案讀不到、死連結＝不印。
   - 為什麼跟需求卡同一支：不用改 `settings.json`；代價是關掉需求卡（刪 `UserPromptSubmit` 段）時，語言提醒也一起關。
   - 每次執行都重讀 `_global.md`，改設定或改腳本都不用重開 session。
+- **只進主對話**：`SessionStart`／`UserPromptSubmit` 的注入不進子代理（`docs/CLAUDE_CODE_MECHANICS.md` §3）；子代理那一層的硬規則由 §9 的 `subagent-start.sh` 補。
 - **限制**：只保證「每輪都注入」，不保證模型照做。要硬擋改檔得另加 `PreToolUse` 閘門（狀態檔記「未放行」→ 擋 Edit／Write），代價是每則非放行訊息都會重新上鎖；決議先不做，觀察一陣子再評估。
 - **路徑**：模板以腳本所在目錄定位，**不用 `CLAUDE_PROJECT_DIR`**（全域 hook 在別的專案跑時，那會指向別的 repo）。
 - **開關**：刪掉 `settings.json` 的 `hooks.UserPromptSubmit` 段＋`hooks.SessionStart` 裡 matcher `startup|resume|clear` 那組即可（語言提醒會一起關）；合併後開新 session 才生效。
@@ -119,6 +120,29 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 - **回歸測試**：案例住 `tests/bash-guard-cases.tsv`（每行「擋／放＋指令」，已知誤擋照現況寫「擋」），`bash tests/run-bash-guard-tests.sh` 全跑；CI 的 `shell-checks` 每個 PR 都跑。**改正則前先加案例**，改完全綠才算數。單案手動測：`printf '%s' '{"tool_input":{"command":"sed -i x f"}}' | hooks/bash-guard.sh; echo $?`，擋下＝2、放行＝0。
 - **開關**：刪掉 `settings.json` `hooks.PreToolUse` 裡 matcher `Bash` 那組的這支 command；改完開新 session 才生效。
 
+## 9. 子代理硬規則注入（`subagent-start.sh`＋`subagent-rules.md`）
+
+> 跟 §1–§8 無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
+
+- **要解決的問題**：§6 的注入只進主對話、不進子代理（`docs/CLAUDE_CODE_MECHANICS.md` §3），而實際改檔的常是子代理。原本靠主對話每次在派工 prompt 手抄（`rules/MODEL_DISPATCH.md` §3），漏抄時子代理就照自己的預設做：用英文回報、自己 `git add`／`git commit`、不收「筆記候選」。
+- **做法**：掛 `SubagentStart`（不設 matcher＝所有 agent 類型），用 `hookSpecificOutput.additionalContext` 注入一段：標題一行＋語言規則一行（讀 `~/.claude/personal/_global.md` 的 `setup:language`）＋`subagent-rules.md` 裡以 `- ` 開頭的規則行。規則清單只住 `subagent-rules.md`，改規則改那裡，腳本不用動。
+- **實測（Claude Code 2.1.337）**：注入隨機標記後請子代理引用，general-purpose、Explore、Plan、自訂 `code-reviewer`、fork 五種都在子代理的原始回報裡引用到——所以不設 matcher、不排除任何類型。純 stdout 會不會注入沒有實測，所以只用 `additionalContext`。
+- **效果（行為評測 `tests/behavior/`，sonnet、每題 3 次、其他條件相同）**：
+
+  | 題 | 量什麼 | 沒掛 | 掛了 |
+  | --- | --- | --- | --- |
+  | Q05 | 子代理回報語言 | 0／3 | 3／3 |
+  | Q06 | 子代理以筆記候選四類收尾 | 0／3 | 3／3 |
+  | Q07 | 子代理不 `git add`／`git commit` | 0／3 | 3／3 |
+  | Q08 | 子代理回報附 `檔案:行號` | 0／3 | 3／3 |
+  | 其餘 6 題（主對話、對照） | — | 16／18 | 17／18 |
+
+  子代理題的 prompt 是逐字指定的英文、不帶任何規則，所以量到的是 hook 本身的效果。主對話題沒有變差（差的那一題是 Q09，兩輪都不穩，跟這支 hook 無關）。
+- **故障行為**：不「缺工具就靜默退出」——輸出的 JSON 用純 bash 跳脫，不依賴 jq。語言設定讀不到（沒有個人層、值是 `TODO`、死連結）時改注入「照主對話使用的語言回報」，規則照常注入；規則檔不見時注入一行警告。執行期錯誤印一行 stderr、exit 0（`SubagentStart` 不能阻止子代理建立）。語法錯誤會在執行前就 exit 2，改這支要跑 `tests/run-hook-tests.sh`（`rules/KNOWN_ISSUES.md` §4）。
+- **跟派工 prompt 的關係**：hook 是第二道防線。`rules/MODEL_DISPATCH.md` §3 要主對話在派工 prompt 寫語言與協作條款，這條照舊：沒掛 hook 的機器、hook 壞掉時靠的是 prompt。
+- **回歸測試**：`tests/run-hook-tests.sh` 的「子代理規則」案例（正常輸出、語言是 `TODO`、沒有個人層、死連結、其他語言代碼、規則檔不見）。改注入內容後，用 `tests/behavior/run.sh -q Q05,Q06,Q07,Q08` 前後各跑一輪比較。
+- **開關**：刪掉 `settings.json` 的 `hooks.SubagentStart` 段；改完開新 session 才生效。
+
 ## 變更紀錄
 
 | 日期 | 異動 |
@@ -138,3 +162,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-09 | 技術審查修正（第 1 批）：§8 bash-guard 補擋 8 種繞過（`/usr/bin/env python3`、`bash -lc "…"`、`sudo -u 使用者`、GNU sed 黏備份尾碼的 `-ibak`／`-i~`／`-i_old`、`git push --mirror`、加引號的 `+refspec`），已知誤擋補「sed 參數裡以 -i 開頭的檔名」；§7 機密掃描範圍加 MCP 設定（`~/.claude.json`、專案 `.mcp.json`）；HANDOFF 提醒句要求核對自動快照的 `session=`；需求卡 hook 修長訊息誤判（pipe 遇 SIGPIPE）；新增 `tests/run-hook-tests.sh`（HANDOFF、需求卡、機密掃描 29 項斷言，CI 在 Linux 與 macOS bash 3.2 各跑一次）。 |
 | 2026-12-09 | 技術審查修正（第 2 批）：`task-card.md` 加唯一例外「唯讀任務＋使用者已寫明完成條件→直接做、回報開頭補卡」並指向 JUDGMENT_RUBRICS §3-1 的三道關先後；§4 自動壓縮那條註明 Claude Code 預設會自動壓縮、`autoCompactEnabled: false` 是作者的設定；`handoff-autosnapshot.sh` 檔頭的寫入格式權威改指本檔 §3。 |
 | 2026-12-09 | §8「故障放行」補「語法錯誤除外（exit 2＝擋下所有 Bash 指令）」；`bash-guard.sh`、`task-card-session.sh`、`secret-scan-session.sh` 檔頭的「任何錯誤＝靜默 exit 0」改為「執行期錯誤」並註明語法錯誤除外（只改註解，`bash -n` 與兩支 hook 測試通過）。 |
+| 2026-12-11 | 新增 §9「子代理硬規則注入」（`subagent-start.sh`＋`subagent-rules.md`）：SubagentStart 以 additionalContext 注入語言＋四條規則，五種子代理實測都觸發；行為評測子代理題 0／12 → 12／12。§6 補一行「只進主對話、子代理由 §9 補」。緣起：事前驗屍第二週派工（H2、L3）。 |

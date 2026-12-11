@@ -13,7 +13,7 @@
 | **CLAUDE.md 階層** | `~/.claude/CLAUDE.md`、專案 `CLAUDE.md`、`CLAUDE.local.md`、managed policy | session 開場**全量**載入 | 主對話 **＋ 每一隻自訂 subagent** | **高**——永遠佔著，不用也佔 |
 | **Skill** | `skills/<名>/SKILL.md`（`name`／`description` frontmatter） | **按需**——模型讀 description 判斷相關才載入全文；或使用者打 `/<名>`；或被 agent frontmatter `skills:` preload | 誰呼叫進誰的 | **低**——不用時只佔一行 description |
 | **Subagent** | `agents/<名>.md`（YAML frontmatter ＋ Markdown body） | 被派工時開一個**全新 context window** | 它自己（隔離） | **對主對話近乎零**——只回傳結論 |
-| **Hook** | `settings.json` 的 `hooks` 區 | 特定事件觸發，跑外部指令 | 多數事件不進 context（是攔截器）；`SessionStart`、`UserPromptSubmit` 的 stdout 或 `additionalContext` 會注入**主對話**，但**不進 subagent**（見 §3） | 多數為零；有注入的事件每次都佔 context |
+| **Hook** | `settings.json` 的 `hooks` 區 | 特定事件觸發，跑外部指令 | 多數事件不進 context（是攔截器）；`SessionStart`、`UserPromptSubmit` 的 stdout 或 `additionalContext` 會注入**主對話**，但**不進 subagent**（見 §3）；要注入 subagent 用 `SubagentStart` 的 `additionalContext` | 多數為零；有注入的事件每次都佔 context |
 | **Settings／permissions** | `settings.json` | 啟動時 | 不是 context，是行為約束 | 零 |
 
 **用法判準**：規則要「永遠在場」→ CLAUDE.md（但要極省）；規則「只在做某類事時需要」→ Skill；需要「乾淨眼睛或限制工具」→ Subagent；要「機械式強制」→ Hook／permissions。
@@ -44,7 +44,8 @@
 
 **不含**：主對話的對話歷史、已讀過的檔案、output style、主對話的 auto memory、**hook 注入的內容**。
 
-- hook 注入（`SessionStart`／`UserPromptSubmit` 的 `additionalContext`）只進主對話。本 repo 實測：派 general-purpose 與自訂 `code-reviewer` 子代理，各自只看得到 CLAUDE.md 裡寫的指標，看不到 hook 注入的全文。→ 要子代理也遵守的規則，寫進 CLAUDE.md 階層、agent body 或派工 prompt，不要只靠 hook。
+- hook 注入（`SessionStart`／`UserPromptSubmit` 的 `additionalContext`）只進主對話。本 repo 實測：派 general-purpose 與自訂 `code-reviewer` 子代理，各自只看得到 CLAUDE.md 裡寫的指標，看不到 hook 注入的全文。→ 要子代理也遵守的規則，寫進 CLAUDE.md 階層、agent body 或派工 prompt，或用 `SubagentStart` hook 注入。
+- **`SubagentStart` 的 `hookSpecificOutput.additionalContext` 會進子代理**（本 repo 實測，Claude Code 2.1.337：注入隨機標記後請子代理引用，general-purpose、Explore、Plan、自訂 `code-reviewer`、fork 五種都在原始回報裡引用到；matcher 比對的 `agent_type` 分別就是這五個名稱）。本 repo 用它注入子代理硬規則，見 `hooks/README.md` §9。純 stdout 會不會注入沒有實測，所以只用 `additionalContext`。
 - **子代理可以再派子代理**（官方 `sub-agents`：「By default, a subagent can spawn subagents of its own, up to three layers below the main conversation」），前提是 agent 定義的 `tools` 列了 `Agent`。要禁止：從 `tools` 拿掉 `Agent` 或放進 `disallowedTools`；全域關閉＝環境變數 `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`。
 
 ⚠️ **唯二跳過 CLAUDE.md 與 git status 的是內建的 `Explore` 與 `Plan`**，且官方明說「沒有任何 frontmatter 欄位或 per-agent 設定能改變」。派這兩隻時若有規則必須到場（例：「忽略 `vendor/`」），只能寫進派工 prompt。
@@ -220,3 +221,4 @@ Claude Code **不會**幫你 merge 兩份 checklist，**不會**判斷哪條規�
 | 2026-08-19 | 建檔。緣起：規劃「工站化 agent ＋ 個人／專案規範疊加」架構時，發現分層決策的依據散在對話裡沒有落檔。內容為官方 `sub-agents` 文件查證（v2.1.226）＋ 本 repo 實測。同時更正 `MODEL_DISPATCH.md` §3 對「subagent 不繼承規範」的錯誤理由。 |
 | 2026-11-24 | 內文日期瘦身（CODING_STYLE §6-1）：修改足跡標籤（〔…立／增訂／定〕）刪除；正反例與實證留事件、刪日期；查證錨點留出處與版本號、刪日期；只剩歷史的子句刪除。 |
 | 2026-11-30 | 保鮮掃描修正：code-reviewer 的升級路徑改成派工時帶 `fable`＋`high`（Agent 工具已有 `effort` 參數），細節指向 `rules/MODEL_DISPATCH.md` §2、§3-1。 |
+| 2026-12-11 | 表格 Hook 列補「要注入 subagent 用 SubagentStart 的 additionalContext」；§3 補 SubagentStart 實測（五種子代理都注入得到）與指標 `hooks/README.md` §9。緣起：事前驗屍第二週派工（H2、L3）。 |

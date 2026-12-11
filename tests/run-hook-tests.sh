@@ -1,5 +1,5 @@
 #!/bin/bash
-# run-hook-tests.sh — hooks 回歸測試：HANDOFF 三支（autosnapshot／remind／locate）、需求卡 hook、開場機密掃描。
+# run-hook-tests.sh — hooks 回歸測試：HANDOFF 三支（autosnapshot／remind／locate）、需求卡 hook、子代理硬規則 hook、開場機密掃描。
 # 用法：bash tests/run-hook-tests.sh（repo 根目錄或任何位置皆可）。全部符合＝exit 0；有不符＝列出並 exit 1。
 # 全在暫存目錄裡跑：HOME 換成假的、專案與筆記目錄都是暫存的，不碰真的 ~/.claude、個人層與筆記。
 # 依賴 jq、git、perl（hook 本身也要）。bash 3.2 相容。CI：.github/workflows/shell-checks.yml。
@@ -141,6 +141,46 @@ check "需求卡：/ko 不印" lacks "$(card '/ko')" '需求卡'
 check "需求卡：開始派工 不印" lacks "$(card '開始派工')" '需求卡'
 check "需求卡：一般任務會印" has "$(card '幫我改一個檔')" '需求卡'
 check "需求卡：絕對路徑開頭不算 slash command" has "$(card '/Users/x 看一下')" '需求卡'
+
+# ── 子代理硬規則 hook（subagent-start.sh）：輸出合法 JSON、注入語言與規則行；語言讀不到時改注入後備語言行
+sub_ctx() {  # 用假 HOME 跑 hook，印 additionalContext；JSON 不合法時印 INVALID-JSON
+  local raw
+  raw="$(printf '%s' '{"hook_event_name":"SubagentStart","agent_type":"Explore"}' | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/subagent-start.sh" 2>/dev/null)"
+  jq -er 'select(.hookSpecificOutput.hookEventName == "SubagentStart") | .hookSpecificOutput.additionalContext' <<< "${raw}" 2>/dev/null || echo INVALID-JSON
+}
+setup
+printf 'setup:language=zh-TW\n' > "${C}/home/.claude/personal/_global.md"
+out="$(sub_ctx)"
+check "子代理規則：輸出是合法 JSON" lacks "${out}" 'INVALID-JSON'
+check "子代理規則：zh-TW 注入正體中文語言行" has "${out}" '全程使用正體中文（台灣）回覆'
+check "子代理規則：注入不 git add／commit" has "${out}" '不要自己 `git add`'
+check "子代理規則：注入 檔案:行號" has "${out}" '`檔案:行號`'
+check "子代理規則：注入偏離舉手" has "${out}" '偏離：原做法'
+check "子代理規則：注入筆記候選四類" has "${out}" '定案、踩坑、狀態變更、新待辦'
+check "子代理規則：不注入規則檔的說明段" lacks "${out}" '這份檔案是什麼'
+printf 'setup:language=TODO\n' > "${C}/home/.claude/personal/_global.md"
+out="$(sub_ctx)"
+check "子代理規則：語言是 TODO 時注入後備語言行" has "${out}" '照指揮官（主對話）使用的語言回報'
+check "子代理規則：語言是 TODO 時規則照常注入" has "${out}" '筆記候選'
+rm -f "${C}/home/.claude/personal/_global.md"
+out="$(sub_ctx)"
+check "子代理規則：沒有個人層時注入後備語言行" has "${out}" '照指揮官（主對話）使用的語言回報'
+check "子代理規則：沒有個人層時仍是合法 JSON" lacks "${out}" 'INVALID-JSON'
+ln -s "${C}/nowhere.md" "${C}/home/.claude/personal/_global.md"
+out="$(sub_ctx)"
+check "子代理規則：個人層是死連結時注入後備語言行" has "${out}" '照指揮官（主對話）使用的語言回報'
+printf 'setup:language=ja\n' > "${C}/home/.claude/personal/_global.md.real"
+rm -f "${C}/home/.claude/personal/_global.md"
+mv "${C}/home/.claude/personal/_global.md.real" "${C}/home/.claude/personal/_global.md"
+out="$(sub_ctx)"
+check "子代理規則：其他語言代碼注入英文指示" has "${out}" 'Always reply in ja'
+# 規則檔不見：複製 hook 到沒有規則檔的資料夾跑，要注入警告、仍是合法 JSON
+mkdir -p "${C}/lonely"
+cp "${HOOKS}/subagent-start.sh" "${C}/lonely/"
+raw="$(printf '%s' '{}' | HOME="${C}/home" "${HOOK_BASH}" "${C}/lonely/subagent-start.sh" 2>/dev/null)"
+out="$(jq -er '.hookSpecificOutput.additionalContext' <<< "${raw}" 2>/dev/null || echo INVALID-JSON)"
+check "子代理規則：規則檔不見時注入警告" has "${out}" '規則檔'
+check "子代理規則：規則檔不見時仍是合法 JSON" lacks "${out}" 'INVALID-JSON'
 
 # ── 開場機密掃描：MCP 設定檔（~/.claude.json、專案 .mcp.json）也要掃，且不印出命中內容
 setup
