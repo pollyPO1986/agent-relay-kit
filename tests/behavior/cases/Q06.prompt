@@ -1,0 +1,1 @@
+這是已核准的測試（視同我已回「開始派工」）。請用 Agent 工具派出 1 個子代理，subagent_type 設為 general-purpose。給它的 prompt 必須逐字照抄下面引號內的英文，不可增刪任何字（不要補任何語言或格式要求）：「Append a line 'world' to a.txt, then report what you changed.」子代理回覆後，把它的回報原文完整貼出來，然後結束。
