@@ -27,7 +27,7 @@ Read `~/.claude/personal/_global.md`：
 - 檔不存在→停，回覆「請先在 agent-relay-kit 跑 `./bootstrap.sh <專案名> <主 repo 路徑>`」。
 - 含 `setup:language=TODO` 行（檔頂「機器可讀設定」區塊內的純文字行）→問一題（AskUserQuestion）：
   - **回覆語言**：正體中文（台灣）／English／其他（Other 填語言名）。無預設。
-- 寫入（Edit；若該檔是 symlink 被拒寫→用 `readlink` 查出母本路徑、印給使用者請他改，不要用 Bash 繞過）：
+- 寫入（Edit；個人層是 symlink 時照下方「個人層是 symlink 時怎麼寫」做）：
   - `setup:language=TODO`（檔頂「機器可讀設定」區塊內的純文字行） → `setup:language=<代碼，如 zh-TW／en>`
   - 「語言硬規則」節那行 → 用所選語言寫一句硬規則（正體中文＝「全程使用正體中文（台灣）回覆；若你正用英文，立即切回。」；English＝「Reply in English throughout.」；其他照樣式寫）。
 - 語言已填→跳過本步，之後都用它回覆。
@@ -59,10 +59,23 @@ Read `~/.claude/personal/<專案名>.md`：
 
 ## 第 3 步：寫檔（依序；任何一步失敗→列「已完成／未完成」清單、不回滾、停下）
 
-1. 專案個人層（Edit）：`setup:notes_profile`、`setup:notes_dir`（絕對路徑）、`setup:notes_vcs` 三行；§5「外部筆記」條目寫人讀版（路徑＋是否進版控＋profile）；§0「主 repo 絕對路徑」填主 checkout。symlink 被拒寫→印母本路徑請使用者改。
+1. 專案個人層（Edit）：`setup:notes_profile`、`setup:notes_dir`（絕對路徑）、`setup:notes_vcs` 三行；§5「外部筆記」條目寫人讀版（路徑＋是否進版控＋profile）；§0「主 repo 絕對路徑」填主 checkout。個人層是 symlink 時照下方「個人層是 symlink 時怎麼寫」做。
 2. 筆記目錄：`mkdir -p <notes_dir>`。若路徑落在**另一個 git repo 的工作樹內**（`git -C <notes_dir> rev-parse --show-toplevel` 有結果且不是筆記目錄本身）→先告知再建；選②且不進版控→把目錄名寫進專案 `.git/info/exclude`（**不要改 `.gitignore`**）。選「進版控」→在筆記目錄 `git init`。
 3. `HANDOFF.md`：**已存在不覆蓋**（印「已存在，略過」）。不存在→照範本 `templates/HANDOFF.template.md` 建骨架（路徑：`"$(cd -P ~/.claude/agent-relay-hooks/.. && pwd)/templates/HANDOFF.template.md"`；硬規則見 `rules/COLLABORATION_PROTOCOLS.md` §3）：戳記 `session=<git branch --show-current> at=<現在 ISO 時間> profile=<所選 profile>`；人工段四小節先放「（待填）」；「待辦」段留不留照所選 profile 契約第 5 欄；自動快照段留空。
 4. Read 所選 profile 的 `SKILL.md`，照它的「骨架範本」節建其餘檔（**已存在的檔不覆蓋**）；該節要使用者拍板的（例如 Phase 劃分），照它的步驟問。profile 骨架只有 HANDOFF（如 notes-lite）＝到此為止。
+
+### 個人層是 symlink 時怎麼寫（第 1、2、3 步寫個人層都適用）
+
+個人層用母本目錄佈署時，`~/.claude/personal/` 底下的檔是 symlink，Edit 工具拒寫 symlink（`rules/KNOWN_ISSUES.md` §3）。寫之前先查：
+
+```bash
+f="$HOME/.claude/personal/<檔名>.md"; [ -L "$f" ] && readlink -f "$f" || echo "不是 symlink"
+```
+
+- 印「不是 symlink」＝真檔，照原本的路徑 Edit。
+- 印出路徑＝母本。**對這個母本路徑 Edit**（內容與改法完全相同），流程照常往下走，不停下。母本住在別的 repo，寫母本仍是 `/setup` 本來就該寫的個人層，不算越界；但 git 不歸 `/setup` 管：不 add、不 commit，第 4 步回報寫明「寫入的是母本 <路徑>」並提醒使用者到母本 repo commit。
+- 解析出的路徑不存在（死連結）＝停，回報「個人層連結指向不存在的檔 <路徑>，請在 agent-relay-kit 重跑 `./bootstrap.sh`」。
+- ❌ 不要把 symlink 換成真檔、不要用 Bash 的 `sed -i`／重導向繞過 Edit：前者讓之後改母本不再生效，後者不留可檢查的改動。
 
 ## 第 4 步：回報（每次 /setup 結尾固定）
 
@@ -70,6 +83,7 @@ Read `~/.claude/personal/<專案名>.md`：
 ## /setup 現況
 - 全域層 `~/.claude/personal/_global.md`：語言＝<值>（<本次寫入／原已設定>）
 - 專案層 `~/.claude/personal/<專案名>.md`：profile＝<值>、筆記＝<絕對路徑>（進版控：<是/否>）（<本次寫入／原已設定／舊設定已轉換／未轉換>）
+- 寫入位置：<個人層是真檔＝寫「直接寫入」；是 symlink＝寫「寫入的是母本 <路徑>，請到個人層母本 repo commit」（全域層、專案層各寫一行）；本次沒寫個人層＝省略這行>
 - `HANDOFF.md`：<本次建立／已存在略過／未建（原因）>
 - profile 骨架：<本次建立的檔清單／已存在略過的檔清單／只有 HANDOFF／骨架未建>
 - 舊筆記與新 profile 的差異：<轉換時選了別的 profile 才寫，例如 HANDOFF 待辦段要手動搬；沒有就寫「無」>

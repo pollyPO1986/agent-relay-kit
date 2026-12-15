@@ -70,8 +70,8 @@
 name: fe-implementer
 description: ...
 skills:
-  - base-ts-vue          # 個人通用規範，啟動時全文注入
-  - base-styling
+  - my-vue-conventions   # （示意）個人通用規範，啟動時全文注入
+  - my-styling-rules     # （示意）
 ---
 ```
 
@@ -158,7 +158,7 @@ Claude Code **不會**幫你 merge 兩份 checklist，**不會**判斷哪條規�
 **候選做法（尚未定案）＝後兩層分工**：
 
 - **專案 `CLAUDE.md` 路由表**寫**觸發條件**：「切版 → 先叫切版 skill；寫商邏 → 先叫商邏 skill」。
-- **`/ko` 核銷表**加一列**路由確認**：「本專案技術棧＝Vue/Nuxt → 本次掛 `base-ts-vue` ＋ `base-styling`」。
+- **`/ko` 核銷表**加一列**路由確認**：「本專案技術棧＝Vue/Nuxt → 本次掛 `my-vue-conventions` ＋ `my-styling-rules`」（skill 名稱為示意）。
 
 ⚠️ **陷阱：不要在 `/ko` 就把 base skill 全文讀進來。**
 那等於把 Skill 退化成 CLAUDE.md——變成每個 session 都付的固定成本，永遠佔著 context、稀釋硬規則的注意力，精準拆分的意義就沒了。**ko 只確認「路由」（哪幾份適用），內容等進入該工站時才載入。**
