@@ -22,15 +22,32 @@ setup:notes_vcs=no
 
 ## 1. ⚖️ 規則覆寫
 
-- 本專案要改掉 agent-relay-kit `rules/` 或全域層 `_global.md` 的某一條時寫在這裡。**一條覆寫一行，寫明覆寫哪個檔的哪一條**；沒寫條號的不算覆寫（規則見 `rules/MAINTENANCE_AND_LETTER.md` §一-2-2）。
+- 本專案要改掉 agent-relay-kit `rules/` 或全域層 `_global.md` 的某一條時寫在這裡。**一條覆寫一行，寫明覆寫哪個檔的哪一條**；沒寫條號的不算覆寫（規則見 `rules/MAINTENANCE_AND_LETTER.md` §一-2-2）。git 動作的授權（能不能 commit、push、合併）另外以 §1-1 的有效授權表為準，這裡的覆寫行是它的出處。
 - 格式：`覆寫 <檔> <條號>：<本專案的做法>（理由：<一句>）`
 - 例：`覆寫 COLLABORATION_PROTOCOLS.md §1 規則 1：本專案 commit 可直接做，merge 仍先問（理由：個人 side project、只有我一人）`
 - （空＝本專案不覆寫任何規則）
 
 ### 1-1. 🔀 Git 流程
 
+**有效授權表**（AI 查「這個動作能不能做」只看這張表；地位規定見 `rules/MAINTENANCE_AND_LETTER.md` §一-2-2）
+
+| 動作 | 預設 | 本專案 | 出處（本專案跟預設不同才填） |
+| --- | --- | --- | --- |
+| `git add` | 可直接做（時機同 commit） | 照預設 | |
+| `git commit` | 可直接做，但要等使用者說「review OK」或「幫我 commit」 | 照預設 | |
+| `git push` | 先問 | 照預設 | |
+| 開 PR（`gh pr create`） | 先問 | 照預設 | |
+| 合併（`git merge`、`gh pr merge`） | 先問 | 照預設 | |
+| `git reset` | 先問 | 照預設 | |
+| `git rebase` | 先問 | 照預設 | |
+| force push（`-f`、`--force`、`--force-with-lease`） | 禁止 | 禁止 | 不可覆寫（指令守門 hook 也會擋） |
+
+- **怎麼填**：「本專案」欄只寫「可直接做」「先問」「禁止」三種之一，條件寫在後面（例：「可直接做，CI 全綠才合併」）。跟預設一樣就寫「照預設」。
+- **出處欄**：本專案跟預設不同的那一列，寫下方 §1 那條覆寫行的條號（例：`COLLABORATION_PROTOCOLS.md` §1「合併同理」），說明改掉的是哪條規則。
+- **預設欄**：照全域範本 `_global.md` §2 的「Git 操作時機」「Git 操作權限」；你的全域層改過預設，這一欄跟著改。表裡沒列的 git 寫入操作一律先問。
+
 - **用途**：這個專案從 commit 到合併怎麼走，固定寫在下面 5 個小標底下。AI 換窗後到這裡找，不用從各處拼湊。
-- **跟 §1 的分工**：這節寫流程步驟；改掉預設的那一條仍要在 §1 寫一行「覆寫 <檔> <條號>」才算數。只在這節寫步驟、§1 沒有對應覆寫行＝不算覆寫，照預設做。
+- **跟授權表、§1 的分工**：授權表回答「能不能做」，這節的步驟回答「怎麼做」，§1 的覆寫行記錄「改了哪條、為什麼」。三者衝突時以授權表為準。
 - **沒改的小標寫「照預設」**，括號裡的預設出處保留，方便查。
 - **跟 `autoMode` 的關係**：這節是權威全文。如果使用者層 `~/.claude/settings.json` 的 `autoMode.environment` 也寫了這個專案的交付流程（讓自動模式的分類器放行），那份是鏡像：開頭標明「鏡像，權威＝`~/.claude/personal/<project>.md` §1-1」，改這節時同步改它（同步規則見 `rules/MAINTENANCE_AND_LETTER.md` §一-4）。要鏡像的原因：分類器只從使用者層、組織管理設定與 `--settings` 讀 `autoMode`，值是純文字、不能引用其他檔案（官方文件 auto-mode-config）。
 
@@ -46,7 +63,7 @@ setup:notes_vcs=no
   3. 合併條件：`gh pr checks --watch` 全綠才 `gh pr merge --squash --delete-branch`；任何一項紅燈就停下回報，不自行修到綠再合併
   4. 合併後對齊：`git checkout <主分支>` → `git pull --ff-only` → 回報 PR 編號與合併後的 SHA
   5. 署名：照預設
-  - 這個例子在 §1 要有對應的覆寫行：`COLLABORATION_PROTOCOLS.md` §1「合併同理」（review OK 後一路做到合併）、`_global.md` §2「Git 操作權限」（流程用到的指令不用先問）。
+  - 這個例子的授權表：`git push`、開 PR 改成「可直接做，使用者說 review OK 之後」，合併改成「可直接做，CI 全綠才合併」，出處欄分別寫 `_global.md` §2「Git 操作權限」、`COLLABORATION_PROTOCOLS.md` §1「合併同理」；§1 有這兩條對應的覆寫行。
 
 ## 2. 🤝 互動偏好覆寫
 
