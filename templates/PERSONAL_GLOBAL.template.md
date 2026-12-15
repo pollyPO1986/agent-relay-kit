@@ -25,7 +25,7 @@ setup:language=TODO
 > 個人工作流制度在可攜 repo `agent-relay-kit`，經 symlink 佈署到使用者層
 > `~/.claude/agent-relay-rules/`（所有專案、主 checkout 與 worktree 都讀同一處；Claude Code 不會自動載入，
 > 照下表需要時才 Read）。
-> 編輯制度檔時 Edit 工具拒寫 symlink——直接用母本路徑（`agent-relay-kit/` 底下）。
+> 編輯制度檔時 Edit 工具拒寫 symlink——改開發副本（跟 master／`feature/` 分支的那份 `agent-relay-kit/`；沒把生效副本分出去時就是唯一那份），不要順著 symlink 改生效副本（見 agent-relay-kit `docs/SETUP.md`「維護者：生效副本與開發副本分開」）。
 
 | 情境 | 讀哪份 |
 | --- | --- |

@@ -60,7 +60,7 @@ setup:notes_vcs=no
 - 例（只有自己維護、CI 只擋得到 PR 的 repo）：
   1. 何時 commit：照預設
   2. 誰 push、誰開 PR：使用者說「review OK」後由 AI 做，`git push -u origin HEAD` → `gh pr create --base <主分支>`
-  3. 合併條件：`gh pr checks --watch` 全綠才 `gh pr merge --squash --delete-branch`；任何一項紅燈就停下回報，不自行修到綠再合併
+  3. 合併條件：先跑 `gh pr checks`，看輸出文字判斷、不看 exit code——輸出 `no checks reported`＝檢查還沒掛上，**不算通過**，隔一次工具呼叫再查，連 3 次都沒有就停下回報；有檢查後用 `gh pr checks --watch`，全部通過才 `gh pr merge --squash --delete-branch`；任何一項失敗就停下回報，不自行修到綠再合併（沒有分支保護的 repo，這是唯一的閘門）
   4. 合併後對齊：`git checkout <主分支>` → `git pull --ff-only` → 回報 PR 編號與合併後的 SHA
   5. 署名：照預設
   - 這個例子的授權表：`git push`、開 PR 改成「可直接做，使用者說 review OK 之後」，合併改成「可直接做，CI 全綠才合併」，出處欄分別寫 `_global.md` §2「Git 操作權限」、`COLLABORATION_PROTOCOLS.md` §1「合併同理」；§1 有這兩條對應的覆寫行。

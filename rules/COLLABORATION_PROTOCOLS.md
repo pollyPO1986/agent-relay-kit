@@ -71,7 +71,7 @@
   建完先 `git log --oneline -1` 確認 tip 屬預期分支史（`claude --worktree` 的基底固定是 `origin/master`、不是主 repo 當下 checkout 的分支——曾在 worktree 做完重構才發現少了主線 2 顆 commit；基底非預期＝整個 worktree 作廢重來）。
 - **新 worktree 起手序列（權威版，依序執行）**：
   1. `claude --worktree feature-X`（使用者執行；非同源時改手動 `git worktree add`，見上方紅線）。
-  2. 在 agent-relay-kit 根目錄跑 `./bootstrap.sh <專案名> <主 repo 路徑>`——把 CLI 生成的 settings 快照接回母本 symlink（非必需保險、整潔優化）。
+  2. 在 agent-relay-kit 根目錄跑 `./bootstrap.sh <專案名> <主 repo 路徑>`（生效副本與開發副本分開時，一律在生效副本跑，見 `docs/SETUP.md`「維護者：生效副本與開發副本分開」）——把 CLI 生成的 settings 快照接回母本 symlink（非必需保險、整潔優化）。
   3. worktree 內跑該專案 `CLAUDE.md` 寫的 worktree 初始化指令（示意：`npm run init:worktree` 這類指令，常見內容是限定只能在 worktree 目錄執行、symlink 主 repo 的 `.env`、`npm install`）；node 類指令前置 `nvm use <版本>`，版本依該專案 `project-facts.md` 環境節。
   4. 新 session 打 `/ko`（含該專案個人層登記的 ko 例行檢查，例：`git fetch origin master` 對時＋merge-base 驗證）。
 - **編輯路徑**：在 worktree 工作時，Edit／Write 的 file_path 一律指 worktree 目錄——「dev server 跑哪個目錄、就改哪個目錄的檔」；讀參考檔用主 repo 路徑沒關係。專案 `CLAUDE.md` 與 `docs/` 已入版控＝真檔隨 git 進每個 worktree，在 worktree 直接改。
@@ -182,3 +182,4 @@
 | 2026-12-09 | 變更紀錄舊列措辭改中性：11-24 那列括號裡的專名類別改為「內部代碼」（公開前一次性例外）。 |
 | 2026-12-09 | 變更紀錄 2026-12-04 那列的節號更正為 §5（worktree 紀律在 §5）；筆記 profile 批的內部批次代號改泛稱（公開前一次性例外）。 |
 | 2026-12-10 | §1 輔助網條：舊說法「複合指令攔不到」實測已不成立（複合指令攔得到、換寫法才漏），改寫並指向 `KNOWN_ISSUES.md` §1 全文。 |
+| 2026-12-15 | 累積差異複查修正：§5 新 worktree 起手序列第 2 步補「副本分開時一律在生效副本跑 bootstrap」，指向 `docs/SETUP.md`「維護者：生效副本與開發副本分開」。 |

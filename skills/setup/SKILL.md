@@ -24,7 +24,7 @@ description: 接入專案的問答入口（Setup）——第一次在這台機�
 
 Read `~/.claude/personal/_global.md`：
 
-- 檔不存在→停，回覆「請先在 agent-relay-kit 跑 `./bootstrap.sh <專案名> <主 repo 路徑>`」。
+- 檔不存在→停，回覆「請先在 agent-relay-kit 跑 `./bootstrap.sh <專案名> <主 repo 路徑>`」（本 skill 所有「重跑 bootstrap」都指：副本分開時在生效副本跑，見 agent-relay-kit `docs/SETUP.md`「維護者：生效副本與開發副本分開」）。
 - 含 `setup:language=TODO` 行（檔頂「機器可讀設定」區塊內的純文字行）→問一題（AskUserQuestion）：
   - **回覆語言**：正體中文（台灣）／English／其他（Other 填語言名）。無預設。
 - 寫入（Edit；個人層是 symlink 時照下方「個人層是 symlink 時怎麼寫」做）：

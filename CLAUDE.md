@@ -11,9 +11,10 @@
 ⚠️ **先確認這份是不是「線上生效」的**：跑 `readlink ~/.claude/agent-relay-rules`。
 
 - 指向**別的資料夾**（生效副本）：這份是開發副本，改檔、切分支、開 worktree 都不影響其他 session；合併、發版、生效副本切到新 tag 之後才生效。**不要順著 symlink 去改生效副本的檔**——改制度檔一律改這份。做法全文見 `docs/SETUP.md`「維護者：生效副本與開發副本分開」。
-- 指向**這份的 `rules/`**：沒分開，這份就是線上內容，你的每個 Edit 立即影響所有 session；照 `rules/KNOWN_ISSUES.md` §3「agent-relay-kit 本身不要開 git worktree」條的限制做事。
+- 指向**這份的 `rules/`**，而且 `git branch --show-current` 沒有輸出（detached HEAD＝停在 tag）：**你在生效副本裡**，這份不改檔、不開分支，改制度檔去開發副本（`docs/SETUP.md`「維護者：生效副本與開發副本分開」）。
+- 指向**這份的 `rules/`**，而且在分支上（`git branch --show-current` 有輸出）：沒分開，這份就是線上內容，你的每個 Edit 立即影響所有 session；照 `rules/KNOWN_ISSUES.md` §3「agent-relay-kit 本身不要開 git worktree」條的限制做事。
 
-兩種情況都要先確認自己有權限動（見下方異動分級）。
+三種情況都要先確認自己有權限動（見下方異動分級）。
 
 ## 開工前必讀（依序）
 
