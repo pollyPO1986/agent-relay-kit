@@ -18,7 +18,7 @@ setup:notes_vcs=no
 ## 0. 🗺️ 制度路由
 
 - 路由表見 `~/.claude/personal/_global.md` §0（已在 context）。
-- **主 repo 絕對路徑**：`<填入，例如 <home>/Works/<project>>`——worktree 的 `.claude/` 沒有 `project-rules/` symlink，在 worktree session 讀專案層規則請用 `<主 repo>/.claude/project-rules/<檔>`（通用制度檔在 `~/.claude/agent-relay-rules/`，不受 worktree 影響）。
+- **主 repo 絕對路徑**：`<填入，例如 <home>/projects/<project>>`——worktree 的 `.claude/` 沒有 `project-rules/` symlink，在 worktree session 讀專案層規則請用 `<主 repo>/.claude/project-rules/<檔>`（通用制度檔在 `~/.claude/agent-relay-rules/`，不受 worktree 影響）。
 
 ## 1. ⚖️ 規則覆寫
 
