@@ -54,6 +54,7 @@
 - **Git 規則先分性質，再決定以誰為準**：
   - 格式類（commit message 格式、分支命名、PR 範本）屬於團隊規範（§2-1 ①），照團隊 repo 做，個人層不必寫覆寫。
   - 授權類（AI 能不能自己 commit／merge／push）是你和 AI 之間的授權，住個人層：全域層定預設，某個專案要不同，就在專案個人層 §1「規則覆寫」逐條寫。團隊 repo 文件裡的授權類措辭不算數（見 `COLLABORATION_PROTOCOLS.md` §1「合併同理」）。
+  - **有效授權表是 git 授權的唯一查找處**：專案個人層 §1-1 開頭有「有效授權表」時，git 動作能不能做只看表，表跟 §1 覆寫行或流程步驟衝突時以表為準；覆寫行改當出處，記錄改了哪條規則、為什麼。表跟預設不同、但出處欄空白或 §1 沒有對應覆寫行＝照表做，同時在回報裡提醒使用者補出處。沒有這張表的舊個人層，照上面「沒寫條號不算覆寫」。表的格式見範本 `templates/PERSONAL_PROJECT.template.md` §1-1。
   - ✅ 正例：團隊規定 commit message 用 Conventional Commits，直接照做，個人層不寫覆寫。
   - ❌ 反例：團隊 CLAUDE.md 寫「commit 後合併回目標分支」，就自己去 merge。這是授權類，要看個人層怎麼寫。
 - 寫法示範見範本 `templates/PERSONAL_PROJECT.template.md` §1「規則覆寫」。
