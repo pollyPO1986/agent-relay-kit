@@ -7,7 +7,7 @@
 //   4. 章節引用：制度 repo 自己的檔裡「`X.md` §N」→ 該檔真的有這一節（兩種跑法都檢）
 //   5. 個人層章節引用（加 --personal 才跑）：個人層母本目錄底下的 .md 裡的「§N」→ 指到的檔真的有這一節；
 //      寫了「§N 規則 M」「§N「名稱」」的，還要在那一節裡找得到「規則 M」「名稱」。結果分有效／無效／解析不了／略過四類，
-//      無效與解析不了都列出、exit 1（解析不了不算通過）。
+//      無效與解析不了都列出、exit 1（解析不了不算通過；確認沒寫錯的可用 --allow 登記，格式見 PERSONAL_ALLOW）。
 // 個人工具、不入專案版控；語意判斷（狀態過期／雙源）仍歸 /audit-workflow。
 // 兩種跑法（都可再加 --personal <個人層母本目錄>，要搭配 --workflow）：
 //   專案模式：--repo <主repo> [--notes <筆記目錄>] [--workflow <agent-relay-kit>] [--allow <白名單清單檔>]（三類都檢；專案沒有 package.json＝非 Node 專案，第 2、3 類略過並印一行說明）
@@ -233,6 +233,17 @@ function checkSections(file, text) {
 const personalRoot = args.personal ? resolve(args.personal) : null
 const personalStats = { total: 0, valid: 0, invalid: 0, unparsed: 0, skipped: 0 }
 const personalUnparsed = []
+// 個人層白名單：--allow 清單裡含「｜」的 token，格式＝「個人層相對路徑｜引用」，引用照「解析不了」清單第三欄原樣抄
+// （例：`proj/PERSONAL.md｜tailwind.md §10`）。登記後不再列為解析不了、改計入「已登記白名單」；不寫行號，檔案增減行不會失效。
+const PERSONAL_ALLOW = new Set([...ALLOW].filter((t) => t.includes('｜')))
+const personalAllowUsed = new Set()
+let personalAllowed = 0
+function unparsed(rel, where, reason, ref) {
+  const key = `${rel}｜${ref}`
+  if (PERSONAL_ALLOW.has(key)) { personalAllowUsed.add(key); personalAllowed++; return }
+  personalStats.unparsed++
+  personalUnparsed.push(`${where}｜${reason}｜${ref}`)
+}
 const HISTORY_CONTEXT = /原\s*`?[A-Z_]|退役|移入|留底|原文|公開版/
 function sectionBodyOf(path, key) {
   const lines = readFileSync(path, 'utf8').split('\n')
@@ -277,18 +288,18 @@ function checkPersonal(file, text) {
       const clause = before.split(/[；。]/).pop()
       if (heading || HISTORY_CONTEXT.test(clause)) { personalStats.skipped++; continue }
       const where = `${rel}:${lineNo}`
-      if (!sec) { personalStats.unparsed++; personalUnparsed.push(`${where}｜§ 後面不是節號｜${line.slice(m.index, m.index + 12).trim()}`); continue }
+      if (!sec) { unparsed(rel, where, '§ 後面不是節號', line.slice(m.index, m.index + 12).trim()); continue }
       // 同一句裡最近的前一個檔名：`path/X.md`、X.md、或全大寫的 X（例 MODEL_DISPATCH，補成 .md）
       const names = [...clause.matchAll(/([A-Za-z0-9_.-]+\.md)|\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g)]
       const last = names.pop()
       let name = null
       if (last && !/本檔\s*$/.test(clause)) name = last[1] ?? `${last[2]}.md`
       const target = name ? (/hooks\/README\.md\W*$/.test(clause) ? join(workflowRoot, 'hooks', 'README.md') : resolvePersonalDoc(name, file)) : file
-      if (!target) { personalStats.unparsed++; personalUnparsed.push(`${where}｜找不到檔或有多份同名檔｜${name} §${sec}`); continue }
+      if (!target) { unparsed(rel, where, '找不到檔或有多份同名檔', `${name} §${sec}`); continue }
       const label = name ? `${name} §${sec}` : `本檔 §${sec}`
       if (!sectionKeysOf(target).has(sec)) {
         // 沒寫檔名、本檔也沒有這一節：多半是指別的檔（例：「見 §0」指個人層），認不出是哪份
-        if (!name) { personalStats.unparsed++; personalUnparsed.push(`${where}｜沒寫檔名，本檔也沒有這一節｜§${sec}`); continue }
+        if (!name) { unparsed(rel, where, '沒寫檔名，本檔也沒有這一節', `§${sec}`); continue }
         personalStats.invalid++; report(file, lineNo, '個人層：章節不存在', label); continue
       }
       // 節號後面接「規則 M」或「「名稱」」：要在那一節裡找得到
@@ -363,8 +374,10 @@ for (const file of personalFiles) checkPersonal(file, readFileSync(file, 'utf8')
 const mode = workflowOnly ? '；只掃制度 repo：檢路徑與章節引用' : ''
 if (personalRoot) {
   const s = personalStats
-  console.log(`個人層章節引用（${personalFiles.length} 檔）：共 ${s.total} 處——有效 ${s.valid}、無效 ${s.invalid}、解析不了 ${s.unparsed}、略過 ${s.skipped}（標題列與歷史引用）`)
+  console.log(`個人層章節引用（${personalFiles.length} 檔）：共 ${s.total} 處——有效 ${s.valid}、無效 ${s.invalid}、解析不了 ${s.unparsed}、略過 ${s.skipped}（標題列與歷史引用）${PERSONAL_ALLOW.size ? `、已登記白名單 ${personalAllowed}` : ''}`)
   if (personalUnparsed.length) console.log(['解析不了（不算通過，請人工判斷或改寫成「`X.md` §N」）：', ...personalUnparsed].join('\n'))
+  const stale = [...PERSONAL_ALLOW].filter((t) => !personalAllowUsed.has(t))
+  if (stale.length) console.log(['⚠️ 白名單裡這些個人層條目已對不到任何引用，請從清單檔刪掉（不影響通過與否）：', ...stale].join('\n'))
 }
 if (findings.length || personalUnparsed.length) {
   if (findings.length) console.log(findings.join('\n'))
