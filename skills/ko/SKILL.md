@@ -70,7 +70,7 @@ if [ -z "$v" ]; then echo "UNKNOWN"; elif [ "$v" = "$l" ]; then echo SAME; else 
    n="$(grep -c 'agent-relay-hooks/' "$HOME/.claude/settings.json" 2>/dev/null)"; echo "settings 掛的 hook：${n:-0} 處"
    ```
 
-   三行都正常（jq 有、連結正常、hook 至少 1 處）才寫「正常」；任一不正常就照實寫出那一行，提醒使用者處理（缺工具不得自行安裝；連結斷了重跑 `bootstrap.sh`；沒掛就合併 `user-settings-fragment.json` 的 `hooks`）。
+   三行都正常（jq 有、連結正常、hook 至少 1 處）才寫「正常」；任一不正常就照實寫出那一行，提醒使用者處理（缺工具不得自行安裝；連結斷了重跑 `bootstrap.sh`（副本分開時在生效副本跑，見 agent-relay-kit `docs/SETUP.md`「維護者：生效副本與開發副本分開」）；沒掛就合併 `user-settings-fragment.json` 的 `hooks`）。
 
 硬規則：「CLAUDE.md／MEMORY.md 已自動載入」**不能**當作省略實讀的理由——HANDOFF 與必讀檔不在自動 context。
 

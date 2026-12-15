@@ -72,8 +72,8 @@
 
 ## 3. Symlink 佈署相關
 
-- **Edit／Write 工具拒寫 symlink**——編輯制度檔一律用 agent-relay-kit
-  **母本路徑**（全域個人層 `_global.md` §0 也有註記）。
+- **Edit／Write 工具拒寫 symlink**——編輯制度檔一律改 agent-relay-kit 的
+  **開發副本**（沒把生效副本分出去時就是唯一那份 clone）；不要順著 symlink（`readlink`）找到路徑就改，副本分開時那會是生效副本（`docs/SETUP.md`「維護者：生效副本與開發副本分開」；全域個人層 `_global.md` §0 也有註記）。
 - symlink 全是絕對路徑；搬動 agent-relay-kit 資料夾位置後要重跑
   `bootstrap.sh`（它會備份舊 link 重接）。
 - 「模型好像忘了規範」時，先 `ls -la` 驗 symlink 有沒有斷，再懷疑別的。
@@ -85,7 +85,7 @@
   - 查法：`ls -l <專案>/.claude/settings.local.json` 有箭頭＝symlink，這條就適用。重驗機制：`strings "$(readlink -f "$(command -v claude)")" | grep -c SymlinkWriteRefusedError`，大於 0 代表這一版還有拒寫機制。
   - 相關：§1「settings 明文機密」條寫的「規則存到 git repo root 的 `settings.local.json`」，在 symlink 佈署的專案會落到本條的拒寫。
 - **agent-relay-kit 本身不要開 git
-  worktree（只適用於生效副本與開發副本沒分開時）**：先 `readlink ~/.claude/agent-relay-rules`——指向別的資料夾＝已分開，本條不適用，開發副本裡開 worktree、切分支都不影響其他 session（做法全文見 `docs/SETUP.md`「維護者：生效副本與開發副本分開」）。指向主 checkout 的 `rules/`＝沒分開，照下面做：佈署 symlink 以絕對路徑指向主 checkout，worktree 上的修改不會生效（改了沒反應的鬼打牆）。例外：以 `hooks/`、`tests/`、`tools/` 為主的工作反而要在 worktree 做（同批順帶改的說明文件一起在 worktree 改）。這幾類都有測試或能單獨執行，worktree 不生效正好讓半成品不影響線上；做法見 §4「hook 腳本有語法錯誤」條。在主 checkout 裡切分支沒問題，但切出期間分支內容就是線上內容；什麼時候開分支見 repo `CLAUDE.md`「分支看大小分流」。
+  worktree（只適用於生效副本與開發副本沒分開時）**：先 `readlink ~/.claude/agent-relay-rules`——指向別的資料夾＝已分開，本條不適用，開發副本裡開 worktree、切分支都不影響其他 session（做法全文見 `docs/SETUP.md`「維護者：生效副本與開發副本分開」）。指向你所在這份的 `rules/`、而且這份不在分支上（`git branch --show-current` 沒有輸出，停在 tag）＝你在生效副本裡，不在這裡改檔，改去開發副本。指向主 checkout 的 `rules/`、而且在分支上＝沒分開，照下面做：佈署 symlink 以絕對路徑指向主 checkout，worktree 上的修改不會生效（改了沒反應的鬼打牆）。例外：以 `hooks/`、`tests/`、`tools/` 為主的工作反而要在 worktree 做（同批順帶改的說明文件一起在 worktree 改）。這幾類都有測試或能單獨執行，worktree 不生效正好讓半成品不影響線上；做法見 §4「hook 腳本有語法錯誤」條。在主 checkout 裡切分支沒問題，但切出期間分支內容就是線上內容；什麼時候開分支見 repo `CLAUDE.md`「分支看大小分流」。
 
 ## 4. Shell 腳本相關
 
@@ -195,3 +195,4 @@
 | 2026-12-10 | §1「`permissions.ask` 只攔以該前綴開頭的指令」改寫成「會拆開複合指令逐段比對，但比的是指令文字，換個寫法就漏」：官方 permissions 文件（拆段分隔符、非安全邊界）＋實測表（Claude Code 2.1.337、自動模式：`&&`、`;` 串接都跳詢問，`git -C` 沒跳）＋重驗法；本條定為 ask 行為的全文，`COLLABORATION_PROTOCOLS.md` §1、`LOCAL_TOOLBOX.md` §2、`docs/CONCEPTS.md`、`docs/SETUP.md`、`user-settings-fragment.json` 改指標。緣起：事前驗屍發現舊說法與官方文件不符，派工實測。 |
 | 2026-12-10 | §1 ask 條實測表補 `git merge`、`git reset --hard`、`gh pr merge` 三組（新增到 `user-settings-fragment.json` 的 4 條規則：單獨、複合、環境變數前綴形式都跳詢問）；`git -C … reset --hard` 也跳了，但推測是自動模式自己的判斷，標明不要當成攔得到；補「全域選項放前面會漏」「裸寫另寫一條規則」兩點。緣起：事前驗屍派工，防紅燈 PR 被自動合併。 |
 | 2026-12-10 | §3「agent-relay-kit 本身不要開 git worktree」條加適用條件：先 `readlink ~/.claude/agent-relay-rules`，生效副本與開發副本分開時本條不適用；§4「hook 腳本有語法錯誤」條補副本分開時的風險（只剩壞版本被發版）、預防（開發副本改、測試全過、發版後驗）、救回（生效副本切回上一個 tag），沒分開時的做法加註適用條件。做法全文住 `docs/SETUP.md`「維護者：生效副本與開發副本分開」。緣起：事前驗屍派工，生效中的制度與開發副本分開。 |
+| 2026-12-15 | 累積差異複查修正：§3「Edit／Write 工具拒寫 symlink」條的「母本路徑」改成「開發副本」，副本分開時順著 symlink 找到的是生效副本；§3「agent-relay-kit 本身不要開 git worktree」條補第三種情況：readlink 指向所在這份、而且不在分支上＝人在生效副本，不改檔。 |

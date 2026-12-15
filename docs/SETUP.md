@@ -45,7 +45,8 @@
 | 開發副本 | 只有你和在這份開 session 的模型 | 跟 master 與 `feature/` 分支 | 改檔、開分支或 worktree、跑測試、開 PR |
 
 - **兩份的資料夾名都要是 `agent-relay-kit`**，放在不同的上層目錄（例：開發副本 `~/projects/agent-relay-kit`、生效副本 `~/projects/live/agent-relay-kit`）。原因：片段的 Read 允許規則比對 `//**/agent-relay-kit/rules/**`，資料夾改名就要跟著改規則（`rules/KNOWN_ISSUES.md` §6）。
-- **怎麼分辨現在是哪一種**：`readlink ~/.claude/agent-relay-rules`。指向開發副本的 `rules/`＝沒分開，照 `rules/KNOWN_ISSUES.md` §3「agent-relay-kit 本身不要開 git worktree」條的限制做事。
+- **怎麼分辨現在是哪一種**：`readlink ~/.claude/agent-relay-rules`。指向別的資料夾＝已分開，你在開發副本；指向你所在這份、而且 `git branch --show-current` 沒有輸出（detached HEAD，停在 tag）＝已分開，你在生效副本（不改檔）；指向你所在這份、而且在分支上＝沒分開，照 `rules/KNOWN_ISSUES.md` §3「agent-relay-kit 本身不要開 git worktree」條的限制做事。
+- **`bootstrap.sh` 一律在生效副本跑**（`cd <生效副本> && ./bootstrap.sh …`；沒分開時就是唯一那份）。bootstrap 把連結接到「它執行所在的那一份」：從開發副本跑，rules、hooks、skills、agents 會全部改指回開發副本、不留備份，分開就被悄悄拆掉了。本檔與其他文件寫的 `<agent-relay-kit 路徑>/bootstrap.sh` 都指這一份。
 - ❌ 反例：模型要改制度檔時，順著 symlink 找到生效副本的路徑、直接改在那裡——改動立即生效、沒有 PR，下次 `git checkout <tag>` 還可能被擋或被蓋掉。改制度檔一律改開發副本的路徑。
 
 **建立生效副本（一次）**：
@@ -246,7 +247,7 @@ permissions.allow、permissions.ask、hooks 三項合併進 ~/.claude/settings.j
 `!` 前綴直接跑：
 
 ```bash
-! <agent-relay-kit 路徑>/bootstrap.sh my-app <專案主 repo 路徑>
+! <agent-relay-kit 生效副本路徑>/bootstrap.sh my-app <專案主 repo 路徑>
 ```
 
 路徑只有在「有個人層母本目錄、而且這個專案已經收編進去」時可以省略；範本模式（沒有母本目錄）省略路徑會直接報錯退出。
@@ -266,7 +267,7 @@ permissions.allow、permissions.ask、hooks 三項合併進 ~/.claude/settings.j
 - ✅ **新電腦建置**（SOP 第 3 步）——第一次接上所有 symlink。
 - ✅ **每次 `claude --worktree`
   建了新 worktree 之後**——把 CLI 生成的 settings 快照接回母本（session 內可用
-  `! <agent-relay-kit 路徑>/bootstrap.sh <專案名> <專案主 repo 路徑>` 直接跑；省略路徑的條件同上）。
+  `! <agent-relay-kit 生效副本路徑>/bootstrap.sh <專案名> <專案主 repo 路徑>` 直接跑；省略路徑的條件同上；生效副本見「維護者：生效副本與開發副本分開」）。
 - ✅
   **agent-relay-kit 資料夾搬了位置／改了名**之後——symlink 是絕對路徑，搬家就斷，要重接。
 - ✅
