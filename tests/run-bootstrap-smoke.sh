@@ -404,6 +404,43 @@ expect_out "不是合法 JSON"
 expect_out "沒有走"
 expect_out "缺少 Read 允許規則"
 
+# ───────────────────────────────────────────────────────────── 19. 印出的合併指令：貼上後補齊缺項、既有設定保留、有備份、重複套用不變
+# paste_line <開頭字樣>：從 bootstrap 輸出取出那一行合併指令（去掉縮排），照使用者貼到終端機的方式執行
+paste_line() {
+  local line
+  line="$(printf '%s\n' "${OUT}" | sed -n "s/^   \($1.*\)$/\1/p" | head -1)"
+  if [ -z "${line}" ]; then bad "輸出應有以「$1」開頭的合併指令"; return 1; fi
+  ok
+  /bin/bash -c "${line}" >/dev/null 2>&1 || bad "合併指令執行失敗：${line}"
+}
+new_case settings-merge-paste
+S="${C}/home/.claude/settings.json"
+write_settings '.permissions.ask -= ["Bash(gem install *)"] | del(.hooks.PreToolUse) | .model = "keep-me" | .permissions.ask += ["Bash(mine *)"] | .hooks.Stop = [{"hooks":[{"type":"command","command":"my-own.sh"}]}]'
+boot --no-adopt demo "${C}/proj"
+expect_out "要一次補齊"
+paste_line "cp '" || true
+if jq -e . "${S}" >/dev/null 2>&1; then ok; else bad "合併後應是合法 JSON"; fi
+if [ "$(jq -r '.model' "${S}")" = "keep-me" ]; then ok; else bad "既有的 model 應保留"; fi
+if jq -e '.permissions.ask | index("Bash(mine *)")' "${S}" >/dev/null; then ok; else bad "既有的 ask 應保留"; fi
+if jq -e '.hooks.Stop[0].hooks[0].command == "my-own.sh"' "${S}" >/dev/null; then ok; else bad "既有的 Stop hook 應保留"; fi
+if has_match "${C}/home/.claude" 'settings.json.bak-*'; then ok; else bad "應產生 settings.json.bak-*"; fi
+boot --no-adopt demo "${C}/proj"
+expect_out "已包含 user-settings-fragment.json 的三個鍵"
+cp "${S}" "${C}/once.json"
+jq --arg repo "${REPO_NAME}" --slurpfile frag "${ROOT}/user-settings-fragment.json" -f "${ROOT}/tools/merge-user-settings.jq" "${C}/once.json" > "${C}/twice.json"
+if cmp -s <(jq -S . "${C}/once.json") <(jq -S . "${C}/twice.json"); then ok; else bad "重複套用應不變（不加出重複項）"; fi
+if [ "$(jq '[.permissions.ask[]] | length' "${S}")" = "$(jq '[.permissions.ask[]] | unique | length' "${S}")" ]; then ok; else bad "ask 不應有重複項"; fi
+
+# ───────────────────────────────────────────────────────────── 20. settings.json 不存在：印出的建立指令貼上後，重跑顯示已齊全、沒有 _comment
+new_case settings-create-paste
+boot --no-adopt demo "${C}/proj"
+expect_out "settings.json 不存在"
+paste_line "mkdir -p '" || true
+if jq -e 'has("_comment") | not' "${C}/home/.claude/settings.json" >/dev/null 2>&1; then ok; else bad "建立的 settings 應是合法 JSON 且沒有 _comment"; fi
+boot --no-adopt demo "${C}/proj"
+expect_out "已包含 user-settings-fragment.json 的三個鍵"
+expect_no_out "要一次補齊"
+
 # ─────────────────────────────────────────────────────────────
 interp="$("${SMOKE_BASH}" -c 'echo "${BASH_VERSION}"' 2>/dev/null)"
 if [ "${fail}" -eq 0 ]; then

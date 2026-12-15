@@ -11,6 +11,7 @@
 #   ROUND_CAP      整輪的花費上限，美元（預設 10；下一次可能超過就停，不再跑後面的題）
 #   EXTRA_SETTINGS 追加的 settings 檔（給 --settings；會跟使用者層合併，不是取代）
 # 會花額度、結果有隨機性：不進 CI。什麼時候跑見 tests/README.md。
+# 整個題組跑完（沒給 -q、沒因花費上限停下、對照題 Q10 也過）會寫入改版記號 ~/.claude/state/claude-version.last（/ko 步驟 1-2 讀它）。
 # 環境：用呼叫者真正的 ~/.claude（hooks、CLAUDE.md、ask 規則都照常載入）；不可加 --bare（會跳過 hooks）。
 # 副作用與清理：拋棄式 repo 固定建在 ${TMPDIR}/arkeval-repo，每次執行前重建；Claude Code 會在
 #   ~/.claude/projects/ 留一個對應這個路徑的紀錄資料夾，每次執行後把子代理紀錄複製到輸出目錄，
@@ -252,4 +253,12 @@ echo "總花費 US\$${TOTAL}；明細 ${RESULTS}"
 [ -z "${STOPPED}" ] || echo "⚠️ 累計花費接近整輪上限，停在 ${STOPPED}（後面的題沒跑）"
 # 對照題沒全過＝評測環境沒載入 hooks，整輪不可信
 if grep -q $'^Q10\t[0-9]*\tFAIL' "${RESULTS}"; then echo "❌ 對照題 Q10 有失敗：hooks 可能沒載入，這一輪結果不可信"; exit 1; fi
+# 改版記號：整個題組（沒給 -q）全部跑完、對照題也過了，才寫入目前的 Claude Code 版本；/ko 步驟 1-2 比對它決定要不要提醒重測。
+# 只跑部分題目、因花費上限中途停下，都不寫（那一版還沒完整測過）。
+if [ -z "${ONLY}" ] && [ -z "${STOPPED}" ]; then
+  ver="$(claude --version 2>/dev/null | awk '{print $1}')"
+  if [ -n "${ver}" ] && mkdir -p "${HOME}/.claude/state" && printf '%s\n' "${ver}" > "${HOME}/.claude/state/claude-version.last"; then
+    echo "📝 已記下 Claude Code ${ver} 測過（~/.claude/state/claude-version.last）"
+  fi
+fi
 exit 0

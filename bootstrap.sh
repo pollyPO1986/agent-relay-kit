@@ -450,8 +450,13 @@ fi
 # 6) 使用者層 settings 檢查（只警告、不代改）——沒合併片段時 hooks 不會跑、讀規則檔每次都跳權限詢問
 REPO_NAME="$(basename "${REPO_DIR}")"
 FRAGMENT="${REPO_DIR}/user-settings-fragment.json"
+# 可貼上的合併指令：本腳本不寫 settings.json，只印指令讓使用者看過再貼。先備份、結果寫暫存檔、確認是合法 JSON 才覆蓋。
+# 合併規則住 tools/merge-user-settings.jq（跟上面的缺項比對同一套：資料夾名替換、hooks 以「事件＋command」比對）。
+MERGE_JQ="jq --arg repo '${REPO_NAME}' --slurpfile frag '${FRAGMENT}' -f '${REPO_DIR}/tools/merge-user-settings.jq'"
+MERGE_TAIL="> '${USER_SETTINGS}.tmp' && jq -e . '${USER_SETTINGS}.tmp' >/dev/null && mv '${USER_SETTINGS}.tmp' '${USER_SETTINGS}' && echo '✅ 已合併，重跑 bootstrap 確認、再開新 session'"
 if [ ! -f "${USER_SETTINGS}" ]; then
-  echo "⚠️  ${USER_SETTINGS} 不存在：hooks 與 Read 允許規則都還沒生效，照下方第 1 步建立"
+  echo "⚠️  ${USER_SETTINGS} 不存在：hooks 與 Read 允許規則都還沒生效。要用片段建立，複製下面這一行貼到終端機（需要 jq）："
+  echo "   mkdir -p '$(dirname "${USER_SETTINGS}")' && echo '{}' | ${MERGE_JQ} ${MERGE_TAIL}"
 else
   if command -v jq >/dev/null 2>&1 && [ -f "${FRAGMENT}" ] && jq -e . "${USER_SETTINGS}" >/dev/null 2>&1; then
     # 逐項比對片段的三個鍵：permissions.allow／ask 比整條字串；hooks 比「事件＋command」（matcher 不比）。
@@ -472,6 +477,8 @@ else
     if [ -n "${SETTINGS_MISSING}" ]; then
       echo "⚠️  ${USER_SETTINGS} 還沒合併 user-settings-fragment.json 的下列項目（照下方第 1 步合併；hooks 沒合併就不會跑，Read 規則沒合併每次讀規則檔都會跳權限詢問）："
       printf '%s\n' "${SETTINGS_MISSING}"
+      echo "   要一次補齊，複製下面這一行貼到終端機（先備份成 settings.json.bak-<時間>；既有設定保留，只補缺的，重複貼不會加出重複項）："
+      echo "   cp '${USER_SETTINGS}' '${USER_SETTINGS}.bak-'\"\$(date +%Y%m%d%H%M%S)\" && ${MERGE_JQ} '${USER_SETTINGS}' ${MERGE_TAIL}"
     else
       echo "✅ ${USER_SETTINGS} 已包含 user-settings-fragment.json 的三個鍵（permissions.allow、permissions.ask、hooks）"
     fi
@@ -497,7 +504,7 @@ fi
 echo ""
 echo "完成。接下來（見 docs/SETUP.md）："
 echo "  0. 到專案目錄開 Claude Code 打 /setup（首次：填語言／筆記 profile／筆記位置；已設定過只回報現況）"
-echo "  1. 使用者層設定：把 ${REPO_DIR}/user-settings-fragment.json 的三項（permissions.ask、permissions.allow、hooks）合併進 ~/.claude/settings.json（內容見片段 _comment：permissions 攔截＋讀規則檔免詢問＋Bash 指令守門／HANDOFF／需求卡／密鑰掃描 hooks；hook 路徑已是 \$HOME/.claude/agent-relay-hooks/…，不用改）"
+echo "  1. 使用者層設定：把 ${REPO_DIR}/user-settings-fragment.json 的三項（permissions.ask、permissions.allow、hooks）合併進 ~/.claude/settings.json（內容見片段 _comment：permissions 攔截＋讀規則檔免詢問＋Bash 指令守門／HANDOFF／需求卡／密鑰掃描 hooks；hook 路徑已是 \$HOME/.claude/agent-relay-hooks/…，不用改）；上方印了合併指令就直接貼那一行"
 if [ "${ADOPT}" -eq 1 ]; then
   echo "  ⬆️ 收編的檔在 ${PROJ}/：到個人層母本 repo commit＋push；其他電腦 pull 後跑 ./bootstrap.sh ${PROJECT}（專案路徑不同就先加 deploy-target.<主機短名>）"
 fi

@@ -28,6 +28,20 @@ m="$(cat ~/.claude/state/token-usage.last 2>/dev/null)"; [ "$m" = "$(date +%Y-%m
 - `PENDING`＝在回報加一行提醒（格式見步驟 4），**不要自己跑**，使用者說「跑用量盤點」才跑。腳本路徑由 hook 入口反推，不寫死：`"$(cd -P ~/.claude/agent-relay-hooks/.. && pwd)/tools/token-usage.sh"`；跑完腳本會自己寫入本月記號。判讀與回報內容見 agent-relay-kit `rules/MAINTENANCE_AND_LETTER.md` §一-6。
 - 這一步不管步驟 2 有沒有缺項都要做。
 
+### 1-2. Claude Code 改版檢查（只檢查、只提醒，不代跑）
+
+Claude Code 改版可能讓規則或 hooks 的行為變了（`rules/KNOWN_ISSUES.md` 有多條綁著版本號），要靠行為評測重測。
+
+```bash
+v="$(claude --version 2>/dev/null | awk '{print $1}')"; l="$(cat ~/.claude/state/claude-version.last 2>/dev/null)"
+if [ -z "$v" ]; then echo "UNKNOWN"; elif [ "$v" = "$l" ]; then echo SAME; else echo "CHANGED (now=$v last=${l:-無})"; fi
+```
+
+- `SAME`＝這個版本已經測過或已決定略過，回報裡不提。`UNKNOWN`＝查不到版本（`claude` 不在 PATH），回報裡不提。
+- `CHANGED`＝在回報加一行提醒（格式見步驟 4），**不要自己跑**評測（會花額度）。使用者說「跑行為評測」才跑：在 agent-relay-kit 開發副本或生效副本根目錄跑 `bash tests/behavior/run.sh -n 3`，整個題組跑完腳本會自己寫入記號（只跑部分題目不會寫）。
+- 使用者說「這一版略過」：寫入記號 `mkdir -p ~/.claude/state && claude --version | awk '{print $1}' > ~/.claude/state/claude-version.last`，之後同一版不再提醒。
+- 記號沒更新就每次開工都提醒，不是只提醒一次。這一步不管步驟 2 有沒有缺項都要做。
+
 ### 2. 定位 HANDOFF.md（三跳，任一跳失敗＝停）
 
 1. **專案名**：讀專案 root `CLAUDE.md` 末行的 `@~/.claude/personal/<專案名>.md`，取 `<專案名>`。沒有這行→缺項「專案 CLAUDE.md 未掛個人層」。
@@ -74,6 +88,7 @@ m="$(cat ~/.claude/state/token-usage.last 2>/dev/null)"; [ "$m" = "$(date +%Y-%m
 - ⚠️ ko 例行檢查：<做了什麼、結果；無則寫「無」>
 - 🔌 hooks：<正常｜不正常的那一行原文>（步驟 3 第 5 點的指令結果）
 - 📊 本月（<YYYY-MM>）尚未跑用量盤點（上次：<記號值或「無」>）；說「跑用量盤點」我就跑〔步驟 1-1 是 PENDING 才寫這行〕
+- 🔄 Claude Code 已改版（<now>，上次測過：<last 或「無」>），建議跑一輪行為評測（約 US$3～8）；說「跑行為評測」我就跑，說「這一版略過」我就記下不再提醒〔步驟 1-2 是 CHANGED 才寫這行〕
 - 下一個任務：<HANDOFF「下一步」第 1 條原文>
 ```
 
@@ -86,6 +101,7 @@ m="$(cat ~/.claude/state/token-usage.last 2>/dev/null)"; [ "$m" = "$(date +%Y-%m
 - ❌ 缺項：<專案 CLAUDE.md 未掛個人層／個人層未設定筆記路徑／HANDOFF.md 不存在>（附你實際查的路徑）
 - 建議：打 `/setup` 完成接入；或告訴我正確路徑。
 - 📊 用量盤點提醒〔步驟 1-1 是 PENDING 才寫，格式同上〕
+- 🔄 改版提醒〔步驟 1-2 是 CHANGED 才寫，格式同上〕
 ```
 
 ### 5. 停下等指示
