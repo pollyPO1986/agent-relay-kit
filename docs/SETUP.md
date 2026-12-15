@@ -203,8 +203,8 @@ cd ~/projects/agent-relay-kit
 ### 第 4 步：合併使用者層設定
 
 `user-settings-fragment.json` 是要合併進 `~/.claude/settings.json`
-的設定，共三項：`permissions.allow`（讓模型讀 `~/.claude/agent-relay-rules`、`~/.claude/agent-relay-hooks` 底下的檔不跳權限詢問；原因見 `rules/KNOWN_ISSUES.md` §6。repo 資料夾不叫 `agent-relay-kit` 時，`//**/agent-relay-kit/` 那兩條要跟著改）、`permissions.ask`（攔 commit、安裝指令）、各組 hooks（Bash 指令守門、HANDOFF 自動快照／提醒、需求卡注入、開場機密掃描）。完整清單見片段 `_comment`。bootstrap 跑完會逐項比對這三項，列出還沒合併的條目（需要 `jq`；沒有 `jq` 時只粗檢查 hooks 與 Read 規則），全部合併了會印 ✅。（通知不在片段內——走 Claude Code
-內建自動偵測，Ghostty／Kitty／iTerm2 原生桌面通知、免設定；詳 `rules/KNOWN_ISSUES.md` §2。）**這步很重要**——放使用者層才能在所有專案、所有 worktree 生效。最省事的做法：開一個 Claude
+的設定，共三項：`permissions.allow`（讓模型讀 `~/.claude/agent-relay-rules`、`~/.claude/agent-relay-hooks` 底下的檔不跳權限詢問；原因見 `rules/KNOWN_ISSUES.md` §6。repo 資料夾不叫 `agent-relay-kit` 時，`//**/agent-relay-kit/` 那兩條要跟著改）、`permissions.ask`（攔 commit、安裝指令）、各組 hooks（Bash 指令守門、HANDOFF 自動快照／提醒、需求卡注入、開場機密掃描）。完整清單見片段 `_comment`。bootstrap 跑完會逐項比對這三項，列出還沒合併的條目（需要 `jq`；沒有 `jq` 時只粗檢查 hooks 與 Read 規則），全部合併了會印 ✅。有缺項時（或 `settings.json` 還不存在時），缺項清單下面會印一行可以直接貼到終端機的合併指令：先把 `settings.json` 備份成 `settings.json.bak-<時間>`，合併結果寫到暫存檔、確認是合法 JSON 才覆蓋；既有設定保留，只補缺的，重複貼不會加出重複項（合併規則在 `tools/merge-user-settings.jq`）。bootstrap 本身不改 `settings.json`，所以指令要你看過再貼；貼完重跑 bootstrap 看到 ✅ 就好。升級到新版後也照這個做：重跑 bootstrap，有印指令就貼。（通知不在片段內——走 Claude Code
+內建自動偵測，Ghostty／Kitty／iTerm2 原生桌面通知、免設定；詳 `rules/KNOWN_ISSUES.md` §2。）**這步很重要**——放使用者層才能在所有專案、所有 worktree 生效。不想自己貼指令的話，也可以開一個 Claude
 Code session，貼這句——
 
 ```text
