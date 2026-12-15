@@ -69,12 +69,18 @@ Read `~/.claude/personal/<專案名>.md`：
 個人層用母本目錄佈署時，`~/.claude/personal/` 底下的檔是 symlink，Edit 工具拒寫 symlink（`rules/KNOWN_ISSUES.md` §3）。寫之前先查：
 
 ```bash
-f="$HOME/.claude/personal/<檔名>.md"; [ -L "$f" ] && readlink -f "$f" || echo "不是 symlink"
+f="$HOME/.claude/personal/<檔名>.md"
+if [ ! -L "$f" ]; then echo "不是 symlink"
+elif [ ! -e "$f" ]; then echo "死連結：$(readlink "$f")"
+else t="$f"; while [ -L "$t" ]; do n="$(readlink "$t")"; case "$n" in /*) t="$n" ;; *) t="$(dirname "$t")/$n" ;; esac; done; echo "$t"
+fi
 ```
 
+輸出只會是下面三種之一（不用 `readlink -f`：舊版 macOS 不一定支援，而且它遇到死連結也會印路徑）：
+
 - 印「不是 symlink」＝真檔，照原本的路徑 Edit。
-- 印出路徑＝母本。**對這個母本路徑 Edit**（內容與改法完全相同），流程照常往下走，不停下。母本住在別的 repo，寫母本仍是 `/setup` 本來就該寫的個人層，不算越界；但 git 不歸 `/setup` 管：不 add、不 commit，第 4 步回報寫明「寫入的是母本 <路徑>」並提醒使用者到母本 repo commit。
-- 解析出的路徑不存在（死連結）＝停，回報「個人層連結指向不存在的檔 <路徑>，請在 agent-relay-kit 重跑 `./bootstrap.sh`」。
+- 印「死連結：<路徑>」＝停，回報「個人層連結指向不存在的檔 <路徑>，請在 agent-relay-kit 重跑 `./bootstrap.sh`」。
+- 印出一個路徑＝母本（連結指向連結時已解析到最後一層）。**對這個母本路徑 Edit**（內容與改法完全相同），流程照常往下走，不停下。母本住在別的 repo，寫母本仍是 `/setup` 本來就該寫的個人層，不算越界；但 git 不歸 `/setup` 管：不 add、不 commit，第 4 步回報寫明「寫入的是母本 <路徑>」並提醒使用者到母本 repo commit。
 - ❌ 不要把 symlink 換成真檔、不要用 Bash 的 `sed -i`／重導向繞過 Edit：前者讓之後改母本不再生效，後者不留可檢查的改動。
 
 ## 第 4 步：回報（每次 /setup 結尾固定）
