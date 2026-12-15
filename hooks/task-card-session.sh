@@ -11,6 +11,8 @@
 #       與 slash command（「/名稱」後接空白或結尾；/Users/… 這類路徑開頭的訊息照常印）。hook 分不出「新任務」與「追問」，這層語意判斷寫在 task-card.md 開頭交給模型。
 #     ②語言提醒：除了空訊息，每則都印（含開始派工、slash command——之後常接長段作業與結構化回報，最容易滑成別的語言）。
 #       語言讀 ~/.claude/personal/_global.md 的 setup:language（/setup 寫入）；讀不到、值是 TODO、死連結＝不印。
+#   缺工具警告：開場（SessionStart startup|resume|clear）時，jq 或 perl 不在 PATH 就先印一行 ⚠️。
+#     其他 hook 缺工具都是靜默 exit 0（守門、需求卡、機密掃描會全部失效而沒人知道），警告集中在這裡印一次（hooks/README.md §6）。
 # 限制：只保證「注入」，不保證模型照做；要硬擋改檔需另加 PreToolUse 閘門（hooks/README.md §6）。
 # 模板路徑以本腳本所在目錄定位（不用 CLAUDE_PROJECT_DIR——全域 hook 在別的專案跑時那是別的 repo）。
 # 執行期錯誤＝靜默 exit 0（不能因 hook 壞掉卡住開 session 或送訊息）。
@@ -23,11 +25,23 @@ trap 'exit 0' ERR
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CARD="${SCRIPT_DIR}/task-card.md"
 
-command -v jq >/dev/null 2>&1 || exit 0
-[ -f "${CARD}" ] || exit 0
-
 input="$(cat)"
 [ -n "${input}" ] || exit 0
+
+# 缺 jq／perl 時其他 hook 會「缺工具就 exit 0」靜默失效；在這裡集中檢查，只在開場（SessionStart startup|resume|clear）印一行警告。
+# 判斷事件不能靠 jq（可能正好缺），用 bash 正則比對原始 JSON。不缺工具時這段零輸出。
+missing_warning() {
+  local msg="" re_ss='"hook_event_name"[[:space:]]*:[[:space:]]*"SessionStart"' re_src='"source"[[:space:]]*:[[:space:]]*"(startup|resume|clear)"'
+  [[ "${input}" =~ ${re_ss} ]] || return 0
+  [[ "${input}" =~ ${re_src} ]] || return 0
+  command -v jq >/dev/null 2>&1 || msg="找不到 jq：指令守門、需求卡、開場機密掃描、HANDOFF 快照與壓縮後提醒都不會運作"
+  command -v perl >/dev/null 2>&1 || msg="${msg:+${msg}；}找不到 perl：HANDOFF 自動快照不會寫入"
+  [ -z "${msg}" ] || printf '⚠️ hooks 部分失效——%s。請告訴使用者這台機器缺這些工具（不要自行安裝，照 rules/LOCAL_TOOLBOX.md §1 提案）；裝好後開新 session 才會恢復。\n' "${msg}"
+}
+missing_warning
+
+command -v jq >/dev/null 2>&1 || exit 0
+[ -f "${CARD}" ] || exit 0
 
 event="$(printf '%s' "${input}" | jq -r '.hook_event_name // ""' 2>/dev/null)" || exit 0
 

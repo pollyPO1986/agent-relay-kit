@@ -142,6 +142,37 @@ check "需求卡：開始派工 不印" lacks "$(card '開始派工')" '需求�
 check "需求卡：一般任務會印" has "$(card '幫我改一個檔')" '需求卡'
 check "需求卡：絕對路徑開頭不算 slash command" has "$(card '/Users/x 看一下')" '需求卡'
 
+# ── 缺工具警告（task-card-session.sh 開場）：PATH 裡拿掉 jq 或 perl，開場要印一行警告；一般訊息不印；工具都在時開場輸出不含警告
+# nopath <要拿掉的工具…>：建一個 PATH 目錄，連到 /usr/bin、/bin 的所有指令，只缺指定的工具
+nopath() {
+  local d f
+  d="${T}/path-no-$(printf '%s' "$*" | tr ' ' '-')"
+  mkdir -p "${d}"
+  for f in /usr/bin/* /bin/*; do
+    case " $* " in *" $(basename "${f}") "*) continue ;; esac
+    [ -e "${d}/$(basename "${f}")" ] || ln -s "${f}" "${d}/$(basename "${f}")"
+  done
+  printf '%s' "${d}"
+}
+start_json='{"hook_event_name":"SessionStart","source":"startup"}'
+p_nojq="$(nopath jq)"
+out="$(printf '%s' "${start_json}" | PATH="${p_nojq}" "${HOOK_BASH}" "${HOOKS}/task-card-session.sh" 2>/dev/null)"
+check "缺工具：沒有 jq 時開場印警告" has "${out}" '找不到 jq'
+check "缺工具：沒有 jq 時警告只有一行" [ "$(printf '%s\n' "${out}" | grep -c '⚠️')" -eq 1 ]
+out="$(printf '%s' '{"hook_event_name":"SessionStart","source":"compact"}' | PATH="${p_nojq}" "${HOOK_BASH}" "${HOOKS}/task-card-session.sh" 2>/dev/null)"
+check "缺工具：compact 開場不印警告" [ -z "${out}" ]
+out="$(printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"幫我改檔"}' | PATH="${p_nojq}" "${HOOK_BASH}" "${HOOKS}/task-card-session.sh" 2>/dev/null)"
+check "缺工具：一般訊息不印警告" lacks "${out}" '找不到'
+out="$(printf '%s' "${start_json}" | PATH="${p_nojq}" "${HOOK_BASH}" "${HOOKS}/bash-guard.sh" 2>/dev/null; echo "exit=$?")"
+check "缺工具：沒有 jq 時 bash-guard 仍放行（exit 0、不擋所有指令）" has "${out}" 'exit=0'
+p_noperl="$(nopath perl)"
+out="$(printf '%s' "${start_json}" | PATH="${p_noperl}" "${HOOK_BASH}" "${HOOKS}/task-card-session.sh" 2>/dev/null)"
+check "缺工具：沒有 perl 時開場印警告" has "${out}" '找不到 perl'
+check "缺工具：沒有 perl 但有 jq 時，需求卡全文照常注入" has "${out}" '新任務先交需求卡'
+out="$(printf '%s' "${start_json}" | "${HOOK_BASH}" "${HOOKS}/task-card-session.sh" 2>/dev/null)"
+check "缺工具：工具都在時開場不印警告" lacks "${out}" '⚠️ hooks 部分失效'
+check "缺工具：工具都在時開場照常注入需求卡全文" has "${out}" '新任務先交需求卡'
+
 # ── 子代理硬規則 hook（subagent-start.sh）：輸出合法 JSON、注入語言與規則行；語言讀不到時改注入後備語言行
 sub_ctx() {  # 用假 HOME 跑 hook，印 additionalContext；JSON 不合法時印 INVALID-JSON
   local raw

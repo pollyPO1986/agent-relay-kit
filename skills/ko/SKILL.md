@@ -48,6 +48,15 @@ m="$(cat ~/.claude/state/token-usage.last 2>/dev/null)"; [ "$m" = "$(date +%Y-%m
    HANDOFF 有「待辦」段（`handoff:todo` 標記，例如 notes-lite）時，另數該段的 `- [ ]` 條數；沒有這段就略過。
 3. 依人工段「必讀」清單**逐檔 Read**——它列什麼就讀什麼，一個都不能省；讀不到的檔明說路徑與錯誤，不得默默跳過。
 4. 「警語」或個人層 §5 若有「ko 例行檢查」項（如 `git fetch origin master` 對時），**當場執行**並把結果納入回報。
+5. 檢查 hooks 有沒有生效（Bash，照抄執行；不要憑印象判斷——hook 缺工具時是靜默失效）：
+
+   ```bash
+   command -v jq >/dev/null 2>&1 && echo "jq：有" || echo "jq：缺"
+   [ -e "$HOME/.claude/agent-relay-hooks/task-card-session.sh" ] && echo "hooks 連結：正常" || echo "hooks 連結：斷了或不存在"
+   n="$(grep -c 'agent-relay-hooks/' "$HOME/.claude/settings.json" 2>/dev/null)"; echo "settings 掛的 hook：${n:-0} 處"
+   ```
+
+   三行都正常（jq 有、連結正常、hook 至少 1 處）才寫「正常」；任一不正常就照實寫出那一行，提醒使用者處理（缺工具不得自行安裝；連結斷了重跑 `bootstrap.sh`；沒掛就合併 `user-settings-fragment.json` 的 `hooks`）。
 
 硬規則：「CLAUDE.md／MEMORY.md 已自動載入」**不能**當作省略實讀的理由——HANDOFF 與必讀檔不在自動 context。
 
@@ -63,6 +72,7 @@ m="$(cat ~/.claude/state/token-usage.last 2>/dev/null)"; [ "$m" = "$(date +%Y-%m
 
 - 人工段 > 40 行或待辦 ≥ 20 條：⚠️ 第一件事提議「照專案 profile（`setup:notes_profile`）的收尾歸檔動作歸檔」或「換 profile」——只提議，不代做。
 - ⚠️ ko 例行檢查：<做了什麼、結果；無則寫「無」>
+- 🔌 hooks：<正常｜不正常的那一行原文>（步驟 3 第 5 點的指令結果）
 - 📊 本月（<YYYY-MM>）尚未跑用量盤點（上次：<記號值或「無」>）；說「跑用量盤點」我就跑〔步驟 1-1 是 PENDING 才寫這行〕
 - 下一個任務：<HANDOFF「下一步」第 1 條原文>
 ```

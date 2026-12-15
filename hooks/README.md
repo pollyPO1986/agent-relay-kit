@@ -76,6 +76,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
   - 印什麼：讀 `~/.claude/personal/_global.md` 的 `setup:language`（`/setup` 寫入）。`zh-TW`＝「🌐 全程使用正體中文（台灣）回覆，表格、條列、工具作業後的回報也一樣；若你正用英文，立即切回。」；其他代碼＝`🌐 Always reply in <代碼> (setup:language).`；值是 `TODO`、檔案讀不到、死連結＝不印。
   - 為什麼跟需求卡同一支：不用改 `settings.json`；代價是關掉需求卡（刪 `UserPromptSubmit` 段）時，語言提醒也一起關。
   - 每次執行都重讀 `_global.md`，改設定或改腳本都不用重開 session。
+- **缺工具警告**：其他 hook 缺 jq（`handoff-autosnapshot.sh` 另缺 perl）都是直接 exit 0，指令守門、需求卡、機密掃描、HANDOFF 快照會全部靜默失效。所以這支在開場（`SessionStart` 的 startup／resume／clear）檢查 jq、perl，缺了就先印一行 ⚠️，請模型告訴使用者；只印這一次，一般訊息不印，工具都在時零輸出。判斷事件不用 jq（可能正好缺），用 bash 正則比對原始輸入。`/ko` 另有指令式檢查（`skills/ko/SKILL.md` 步驟 3 第 5 點）。
 - **只進主對話**：`SessionStart`／`UserPromptSubmit` 的注入不進子代理（`docs/CLAUDE_CODE_MECHANICS.md` §3）；子代理那一層的硬規則由 §9 的 `subagent-start.sh` 補。
 - **限制**：只保證「每輪都注入」，不保證模型照做。要硬擋改檔得另加 `PreToolUse` 閘門（狀態檔記「未放行」→ 擋 Edit／Write），代價是每則非放行訊息都會重新上鎖；決議先不做，觀察一陣子再評估。
 - **路徑**：模板以腳本所在目錄定位，**不用 `CLAUDE_PROJECT_DIR`**（全域 hook 在別的專案跑時，那會指向別的 repo）。
@@ -113,7 +114,8 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
   - perl：`-i`、`-pi`、`-lpi`、`-i.bak`；只認可叢集在 `i` 前面的無參數開關，避免 `-Mstrict` 誤中。
   - git force push：`push` 後出現 `-f`（含 `-uf` 這類叢集）、`--force`、`--force-with-lease`、`--force-if-includes`、`+refspec`。`git` 與 `push` 之間只認全域選項（`-C 路徑`、`--no-pager`），所以 `git commit -m "不要 git push -f"` 不誤中。不用 settings 的 deny 前綴規則做，是因為前綴攔不到旗標放在後面的寫法（`git push origin main --force`）。
   - 四條共用「指令位置」：行首、`|` `;` `&` `` ` `` `(` `{` `$(` 之後、`xargs`、`find -exec`、`bash -c "…"`；之後可接任意個前綴：`then`／`do`／`else`／`time`／`!`／`env`／`command`／`exec`／`sudo`／`nice`／`nohup`／`timeout <秒數>`／`VAR=值`，以及絕對路徑（`/usr/bin/sed`）。參數區不跨進 `$( … )` 子指令，`sed -n 5p "$(rg -li x)"` 不誤中。
-- **已知誤擋**：引號內含 `|` `;` `&` 再接被擋的指令（如 `git commit -m "a; sed -i b"`）；heredoc 某一行以被擋指令開頭（grep 逐行比對，行首即指令位置）；sed 腳本內容含「空白 -i 空白」（如 `sed -E 's/ -i / /'`）；sed 參數裡有以 `-i` 開頭的檔名（如 `sed -n 1p -- -index`，GNU sed 的 `-ibak` 備份尾碼寫法與它無法用正則區分）。被擋就改寫指令，例：改用 `grep -F`、改用 Write 工具建檔。
+- **不算誤擋、已放行**：①grep／rg 樣式裡跳脫過的 `\|`（`grep "foo\|sed -i"`）：前面是反斜線的 `|` 不當分隔符 ②引號結束標記的 heredoc（`<<'EOF'`、`<<"EOF"`、`<<\EOF`）內容：比對前先拿掉，因為 shell 不執行它（例：PR 說明、筆記內文寫到被擋指令）。開頭那一行出現 sh／bash／zsh／eval／source 時不拿掉（內容會被當指令跑）。
+- **已知誤擋**：引號內含 `|` `;` `&` 再接被擋的指令（如 `git commit -m "a; sed -i b"`）；**沒加引號**的 heredoc 某一行以被擋指令開頭，或內文有反引號包住的被擋指令（沒加引號時反引號真的會執行，所以照擋；要寫說明文字就用 `<<'EOF'`）；sed 腳本內容含「空白 -i 空白」（如 `sed -E 's/ -i / /'`）；sed 參數裡有以 `-i` 開頭的檔名（如 `sed -n 1p -- -index`，GNU sed 的 `-ibak` 備份尾碼寫法與它無法用正則區分）。被擋就改寫指令，例：改用 `grep -F`、改用 Write 工具建檔。
 - **已知漏擋**：把指令寫進腳本檔再執行、`eval`、變數展開組出的指令；`ruby -pi`、`awk -i inplace` 不在禁令範圍。
 - **不攔 `node -e`**：常用於唯讀（讀版號、解析 JSON），分不出是否在改檔。
 - **故障放行**：jq 不在、stdin 空、解析失敗＝exit 0。守門壞掉不能卡住所有 Bash 指令。語法錯誤除外：bash 以 exit 2 結束，會擋下所有 Bash 指令（改法與救法見 `rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」）。
@@ -163,3 +165,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-09 | 技術審查修正（第 2 批）：`task-card.md` 加唯一例外「唯讀任務＋使用者已寫明完成條件→直接做、回報開頭補卡」並指向 JUDGMENT_RUBRICS §3-1 的三道關先後；§4 自動壓縮那條註明 Claude Code 預設會自動壓縮、`autoCompactEnabled: false` 是作者的設定；`handoff-autosnapshot.sh` 檔頭的寫入格式權威改指本檔 §3。 |
 | 2026-12-09 | §8「故障放行」補「語法錯誤除外（exit 2＝擋下所有 Bash 指令）」；`bash-guard.sh`、`task-card-session.sh`、`secret-scan-session.sh` 檔頭的「任何錯誤＝靜默 exit 0」改為「執行期錯誤」並註明語法錯誤除外（只改註解，`bash -n` 與兩支 hook 測試通過）。 |
 | 2026-12-11 | 新增 §9「子代理硬規則注入」（`subagent-start.sh`＋`subagent-rules.md`）：SubagentStart 以 additionalContext 注入語言＋四條規則，五種子代理實測都觸發；行為評測子代理題 0／12 → 12／12。§6 補一行「只進主對話、子代理由 §9 補」。緣起：事前驗屍第二週派工（H2、L3）。 |
+| 2026-12-15 | §6 補「缺工具警告」：`task-card-session.sh` 開場缺 jq／perl 時印一行 ⚠️（其他 hook 缺工具會靜默失效），`/ko` 另有指令式檢查。§8 補「不算誤擋、已放行」：grep／rg 樣式裡的 `\|`、引號結束標記的 heredoc 內容（比對前拿掉；開頭行有 sh／bash／eval／source 時不拿）；已知誤擋改寫成「沒加引號的 heredoc」。緣起：事前驗屍 M1、L2。 |

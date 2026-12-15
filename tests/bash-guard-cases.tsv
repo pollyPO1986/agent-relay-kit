@@ -95,3 +95,18 @@
 # ── 不在禁令範圍（放，記為已知漏擋）
 放	ruby -pi -e x f
 放	awk -i inplace x f
+
+# ── 誤擋修正：grep／rg 樣式裡跳脫過的 \| 不是管線，後面的字樣不在指令位置（要放）
+放	grep -n "foo\|sed -i\|bar" f
+放	rg -n "python3\|sed -i" docs/
+擋	grep -n foo f | sed -i s/a/b/ f
+# ── 誤擋修正：引號結束標記的 heredoc（<<'EOF'）內容是純文字、不執行（要放）；⏎＝換行（測試執行器換成真的換行）
+放	gh pr create --body "$(cat <<'EOF'⏎說明：`sed -i` 會被擋⏎EOF⏎)"
+放	cat <<'EOF' > notes.md⏎sed -i 是禁止的⏎python3 也是⏎EOF
+放	cat <<"EOF" > notes.md⏎`sed -i s/a/b/ f`⏎EOF
+# ── heredoc 仍要擋：沒加引號的 heredoc（反引號會執行）、餵給 shell 的 heredoc、heredoc 結束之後的指令
+擋	cat <<EOF⏎`sed -i s/a/b/ f`⏎EOF
+擋	bash <<'EOF'⏎sed -i s/a/b/ f⏎EOF
+擋	cat <<'EOF' | sh⏎sed -i s/a/b/ f⏎EOF
+擋	cat <<'EOF' > x⏎文字⏎EOF⏎sed -i s/a/b/ f
+擋	cat <<'EOF' > x⏎文字⏎EOF⏎python3 x.py

@@ -16,6 +16,7 @@ while IFS= read -r line || [ -n "${line}" ]; do
   case "${line}" in ''|'#'*) continue ;; esac
   expect="${line%%	*}"
   cmd="${line#*	}"
+  cmd="${cmd//⏎/$'\n'}"   # tsv 一行一案；⏎ 代表換行（多行指令，例如 heredoc）
   total=$((total + 1))
   jq -nc --arg c "${cmd}" '{tool_input:{command:$c}}' | bash "${GUARD}" >/dev/null 2>&1
   code=$?
