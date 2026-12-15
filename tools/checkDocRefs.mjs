@@ -5,8 +5,11 @@
 //   2. npm script 名：`npm run <name>` → 對主 repo package.json scripts
 //   3. 版本一致性：主 repo CLAUDE.md 的「`pkg` vX.Y.x」條文 → node_modules 實裝
 //   4. 章節引用：制度 repo 自己的檔裡「`X.md` §N」→ 該檔真的有這一節（兩種跑法都檢）
+//   5. 個人層章節引用（加 --personal 才跑）：個人層母本目錄底下的 .md 裡的「§N」→ 指到的檔真的有這一節；
+//      寫了「§N 規則 M」「§N「名稱」」的，還要在那一節裡找得到「規則 M」「名稱」。結果分有效／無效／解析不了／略過四類，
+//      無效與解析不了都列出、exit 1（解析不了不算通過）。
 // 個人工具、不入專案版控；語意判斷（狀態過期／雙源）仍歸 /audit-workflow。
-// 兩種跑法：
+// 兩種跑法（都可再加 --personal <個人層母本目錄>，要搭配 --workflow）：
 //   專案模式：--repo <主repo> [--notes <筆記目錄>] [--workflow <agent-relay-kit>] [--allow <白名單清單檔>]（三類都檢；專案沒有 package.json＝非 Node 專案，第 2、3 類略過並印一行說明）
 //   只掃制度 repo：--workflow <agent-relay-kit> [--allow <白名單清單檔>]（不給 --repo；CI 用）
 //     沒有專案可對照，所以只檢第 1 類，而且只檢「住在制度 repo 裡」的路徑（見 WORKFLOW_ONLY_PREFIXES）。
@@ -19,6 +22,7 @@ const USAGE = [
   '用法：',
   '  專案模式：node checkDocRefs.mjs --repo <主repo> [--notes <筆記目錄>] [--workflow <agent-relay-kit>] [--allow <白名單清單檔>]',
   '  只掃制度 repo：node checkDocRefs.mjs --workflow <agent-relay-kit> [--allow <白名單清單檔>]',
+  '  兩種都可再加：--personal <個人層母本目錄>（檢個人層的章節引用；要搭配 --workflow）',
 ].join('\n')
 const { values: args } = parseArgs({
   options: {
@@ -26,6 +30,7 @@ const { values: args } = parseArgs({
     notes: { type: 'string' },
     workflow: { type: 'string' },
     allow: { type: 'string' },
+    personal: { type: 'string' },
     help: { type: 'boolean' },
   },
 })
@@ -35,6 +40,14 @@ if (args.help || (!args.repo && !args.workflow)) {
 }
 if (!args.repo && args.notes) {
   console.log('--notes 要搭配 --repo：筆記裡的路徑指向專案，沒有專案無從對照。\n' + USAGE)
+  process.exit(1)
+}
+if (args.personal && !args.workflow) {
+  console.log('--personal 要搭配 --workflow：個人層引用的多半是制度 repo 的檔，沒有制度 repo 無從對照。\n' + USAGE)
+  process.exit(1)
+}
+if (args.personal && !existsSync(resolve(args.personal))) {
+  console.log(`--personal 指的目錄不存在：${resolve(args.personal)}`)
   process.exit(1)
 }
 
@@ -211,6 +224,86 @@ function checkSections(file, text) {
   }
 }
 
+// ---- 檢查 5：個人層章節引用（--personal） ------------------------------------
+// 個人層的寫法比制度 repo 雜：`X.md` §N、X.md §N、§N 規則 M、§N「名稱」、§一-2-2、本檔 §N、同一句接著寫的 §N（沿用前面的檔名）。
+// 每個「§」先找檔名：同一句（不跨「；」「。」）裡最近的前一個 .md 檔名或全大寫檔名；寫「本檔」或整句沒有檔名＝本檔。
+// 檔名對到哪：制度 repo 的 rules/、docs/、templates/、hooks/README.md；個人層母本目錄（同資料夾優先，再找根目錄）。
+// CLAUDE.md、README.md 有很多份同名檔（制度 repo、各專案），認不出是哪份，歸「解析不了」。
+// 略過：本身就是標題的行（### §1 …）、歷史引用（「原 X §N」「退役前」「移入」這類語境）。
+const personalRoot = args.personal ? resolve(args.personal) : null
+const personalStats = { total: 0, valid: 0, invalid: 0, unparsed: 0, skipped: 0 }
+const personalUnparsed = []
+const HISTORY_CONTEXT = /原\s*`?[A-Z_]|退役|移入|留底|原文|公開版/
+function sectionBodyOf(path, key) {
+  const lines = readFileSync(path, 'utf8').split('\n')
+  let top = null
+  let level = 0
+  const body = []
+  for (const line of lines) {
+    const h = /^(#{2,})\s+([0-9]+(?:-[0-9]+)*|[一二三四五六七八九十]+)(?=[.、\s])/.exec(line)
+    if (h) {
+      const k = h[2]
+      if (/^[一二三四五六七八九十]+$/.test(k)) top = k
+      const keys = [k, ...(top && k !== top && /^[0-9]/.test(k) ? [`${top}-${k}`] : [])]
+      if (level && h[1].length <= level) break
+      if (!level && keys.includes(key)) { level = h[1].length; continue }
+    } else if (level && /^#{2,}\s/.test(line) && line.match(/^#+/)[0].length <= level) {
+      break
+    }
+    if (level) body.push(line)
+  }
+  return level ? body.join('\n') : null
+}
+function resolvePersonalDoc(name, file) {
+  if (/^(CLAUDE|README)\.md$/.test(name)) return null
+  const wf = findWorkflowDoc(name) ?? (existsSync(join(workflowRoot, 'templates', name)) ? join(workflowRoot, 'templates', name) : null)
+  if (wf) return wf
+  // 從檔案所在資料夾往上找，最多到個人層母本根目錄（例：專案資料夾的子資料夾引用該專案的 PERSONAL.md）
+  for (let dir = dirname(file); dir.startsWith(personalRoot); dir = dirname(dir)) {
+    if (existsSync(join(dir, name))) return join(dir, name)
+    if (dir === personalRoot) break
+  }
+  return null
+}
+function checkPersonal(file, text) {
+  const rel = file.slice(personalRoot.length + 1)
+  for (const [lineNo, line] of liveLines(text)) {
+    if (!line.includes('§')) continue
+    const heading = /^#{1,6}\s/.test(line)
+    for (const m of line.matchAll(/§\s*([0-9]+(?:-[0-9]+)*|[一二三四五六七八九十]+(?:-[0-9]+)*)?/g)) {
+      personalStats.total++
+      const sec = m[1]
+      const before = line.slice(0, m.index)
+      const clause = before.split(/[；。]/).pop()
+      if (heading || HISTORY_CONTEXT.test(clause)) { personalStats.skipped++; continue }
+      const where = `${rel}:${lineNo}`
+      if (!sec) { personalStats.unparsed++; personalUnparsed.push(`${where}｜§ 後面不是節號｜${line.slice(m.index, m.index + 12).trim()}`); continue }
+      // 同一句裡最近的前一個檔名：`path/X.md`、X.md、或全大寫的 X（例 MODEL_DISPATCH，補成 .md）
+      const names = [...clause.matchAll(/([A-Za-z0-9_.-]+\.md)|\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g)]
+      const last = names.pop()
+      let name = null
+      if (last && !/本檔\s*$/.test(clause)) name = last[1] ?? `${last[2]}.md`
+      const target = name ? (/hooks\/README\.md\W*$/.test(clause) ? join(workflowRoot, 'hooks', 'README.md') : resolvePersonalDoc(name, file)) : file
+      if (!target) { personalStats.unparsed++; personalUnparsed.push(`${where}｜找不到檔或有多份同名檔｜${name} §${sec}`); continue }
+      const label = name ? `${name} §${sec}` : `本檔 §${sec}`
+      if (!sectionKeysOf(target).has(sec)) {
+        // 沒寫檔名、本檔也沒有這一節：多半是指別的檔（例：「見 §0」指個人層），認不出是哪份
+        if (!name) { personalStats.unparsed++; personalUnparsed.push(`${where}｜沒寫檔名，本檔也沒有這一節｜§${sec}`); continue }
+        personalStats.invalid++; report(file, lineNo, '個人層：章節不存在', label); continue
+      }
+      // 節號後面接「規則 M」或「「名稱」」：要在那一節裡找得到
+      const after = line.slice(m.index + m[0].length)
+      const rule = /^\s*(規則\s*\d+)/.exec(after)
+      const quoted = /^\s*「([^」]+)」/.exec(after)
+      const body = (rule || quoted) ? (sectionBodyOf(target, sec) ?? '') : ''
+      const squash = (s) => s.replace(/\s+/g, '')
+      if (rule && !squash(body).includes(squash(rule[1]))) { personalStats.invalid++; report(file, lineNo, '個人層：該節沒有這條規則', `${label} ${rule[1]}`); continue }
+      if (quoted && !squash(body).includes(squash(quoted[1]))) { personalStats.invalid++; report(file, lineNo, '個人層：該節找不到引號裡的名稱', `${label}「${quoted[1]}」`); continue }
+      personalStats.valid++
+    }
+  }
+}
+
 // ---- 檢查 2：npm script 名（只在專案模式跑：要對主 repo 的 package.json） ----
 // 非 Node 專案（沒有 package.json）：第 2、3 類檢查都要 package.json，整個略過並說明，不要丟 stack trace
 const hasPkg = Boolean(repoRoot) && existsSync(join(repoRoot, 'package.json'))
@@ -264,11 +357,19 @@ for (const file of targets) {
   if (hasPkg) checkNpmScripts(file, text)
 }
 if (hasPkg && existsSync(join(repoRoot, 'CLAUDE.md'))) checkVersions()
+const personalFiles = personalRoot ? mdFilesUnder(personalRoot) : []
+for (const file of personalFiles) checkPersonal(file, readFileSync(file, 'utf8'))
 
 const mode = workflowOnly ? '；只掃制度 repo：檢路徑與章節引用' : ''
-if (findings.length) {
-  console.log(findings.join('\n'))
-  console.log(`\ncheck:doc-refs — ${findings.length} 筆待確認（report-only；歷史引用誤中請人工判別${mode}）`)
+if (personalRoot) {
+  const s = personalStats
+  console.log(`個人層章節引用（${personalFiles.length} 檔）：共 ${s.total} 處——有效 ${s.valid}、無效 ${s.invalid}、解析不了 ${s.unparsed}、略過 ${s.skipped}（標題列與歷史引用）`)
+  if (personalUnparsed.length) console.log(['解析不了（不算通過，請人工判斷或改寫成「`X.md` §N」）：', ...personalUnparsed].join('\n'))
+}
+if (findings.length || personalUnparsed.length) {
+  if (findings.length) console.log(findings.join('\n'))
+  const extra = personalUnparsed.length ? `；個人層解析不了 ${personalUnparsed.length} 處` : ''
+  console.log(`\ncheck:doc-refs — ${findings.length} 筆待確認${extra}（report-only；歷史引用誤中請人工判別${mode}）`)
   process.exit(1)
 }
-console.log(`check:doc-refs — 全部通過（掃描 ${targets.length} 檔${mode}）`)
+console.log(`check:doc-refs — 全部通過（掃描 ${targets.length} 檔${personalRoot ? `＋個人層 ${personalFiles.length} 檔` : ''}${mode}）`)

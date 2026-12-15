@@ -48,6 +48,7 @@
 個人層（全域 `_global.md`、專案 `PERSONAL.md`）和 `rules/` 衝突時，以個人層為準；兩層個人層之間，專案層優先於全域層。**覆寫必須寫明條號**，例：「覆寫 `COLLABORATION_PROTOCOLS.md` §1 規則 1：本專案 commit 可直接做」。沒寫條號的不算覆寫，照 `rules/` 做。
 
 - 為什麼要寫條號：沒寫清楚覆寫哪條，就分不出是刻意覆寫，還是根本沒看到衝突（同一個理由見 `docs/CLAUDE_CODE_MECHANICS.md` §5）。
+- **既有章節不重編號**：條號是個人層覆寫的對位依據，`rules/` 既有章節的編號不改、不挪給別的內容用；新增章節往後加，刪掉的編號留空不補。真要重編或刪節，算「要動手」類改版（`docs/RELEASING.md` §1），發版前用 §5-1 的 `--personal` 列出受影響的引用。
 - 先例：`COLLABORATION_PROTOCOLS.md` §1「合併同理」條寫的「除非該專案個人層明文覆寫本條」。
 - **只有你一人維護的 repo，它的 `CLAUDE.md` 等同專案個人層**：可以直接寫授權類規則（例：「完成需求卡範圍內的改動後可直接 commit＋push」），不必另建 `~/.claude/personal/<repo>.md`。判準：這個 repo 有沒有其他人或其他人的 AI 會讀這份 `CLAUDE.md`？沒有＝個人 repo。有協作者就是團隊 repo，授權類規則照下一條寫在個人層。
 - **Git 規則先分性質，再決定以誰為準**：
@@ -75,6 +76,7 @@ milestone 收尾、換 phase、大改 harness、或大規模改名／重構之�
 audit 前或日常想快篩時跑 `node tools/checkDocRefs.mjs --repo <主repo> [--notes <筆記>] [--workflow <本repo>] [--allow <白名單清單檔>]`（本 repo 根目錄；零依賴、report-only）：檢四類機械可驗項——路徑存在性／`npm run` script 名／主 repo CLAUDE.md 版本條文 vs node_modules 實裝／本 repo 文件裡「`X.md` §N」的章節是否存在。誤中（教學範例、跨 repo 引用）登進該專案的白名單清單檔、用 `--allow` 帶入（清單檔放專案個人層母本目錄，路徑記在專案個人層「本機工具鏈」節；沒登記就不帶 `--allow`，誤中會照常列出、人工判別；script 內 `ALLOW` 只放跟專案無關的條目）；語意判斷（狀態過期／雙源）仍歸 `/audit-workflow`。個人工具、不入專案版控。帶 `--repo` 時那個 repo 要有 `package.json`（要對照 script 名）。**本節是這支工具用法的唯一全文**，skill 與 `docs/SETUP.md` 只放指令與指標。
 
 - **只檢本 repo 自己**（沒有專案可對照）：只給 `--workflow <本repo>`、不給 `--repo`。這個跑法檢路徑存在性與章節引用；路徑只檢住在本 repo 的（`rules/`、`docs/`、`skills/`、`tools/`、`hooks/`、`templates/`、`agents/`、`tests/` 開頭）；本 repo 的 CI（`.github/workflows/doc-refs.yml`）跑的就是這一條。
+- **檢個人層的條號**：兩種跑法都可再加 `--personal <個人層母本目錄>`（要搭配 `--workflow`），檢母本目錄底下所有 `.md` 裡的「§N」：節號存在，寫了「§N 規則 M」「§N「名稱」」的還要在那一節裡找得到。結果分有效、無效、解析不了、略過（標題列與歷史引用）四類；解析不了＝工具認不出指哪個檔（縮寫、專案 repo 的檔、多份同名的 `CLAUDE.md`），會列出來而且不算通過，人工判斷後改寫成「`X.md` §N」。改 `rules/` 章節前後、發版前各跑一次。CI 不跑（個人層母本不在本 repo）。
 - **要把其他人工判斷也做成工具時，照這個順序**（本工具就是這樣產生的）：①人工流程先跑夠多輪，每輪記下機械可驗的問題類型與次數 → ②統計哪幾類最常出現 → ③依統計提案「檢這幾類」→ ④使用者拍板後才寫。①～③沒做完不准先寫工具：樣本不夠就會檢錯重點，工具最後沒人用。
 
 ### 6. 每月用量盤點
