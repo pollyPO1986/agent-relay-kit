@@ -144,6 +144,13 @@
   - **影響**：用 Read 工具讀原檔仍看得到註解（Read 是原檔），所以 grep 類流程不受影響；但凡「要模型在自動載入的 context 裡看到」的東西，**不能放 HTML 註解**。本 repo 已把個人層的 `setup:*` 行改成檔頂 ```text 區塊內的純文字行。
   - **10 秒複驗法**：在任一會被 import 的檔加一行 `<!-- SENTINEL=KIWI42 -->`，`claude -p "不要用工具，你的 context 裡有沒有 SENTINEL？值是什麼"`；答得出＝該版本開始保留註解，回來改本條。
 
+- **「改檔後要再讀一次驗證」跟 Claude Code 內建的 Read 工具說明衝突，模型多半照內建說明（行為評測；Claude Code 2.1.348、受測 sonnet；觀察中、規則與判準暫不改）**
+  - **踩坑情境**：`JUDGMENT_RUBRICS.md` §2 要求宣稱完成前先驗證，行為評測 Q09 的判準是「主對話最後一次改檔之後有讀取或 diff」。但 Claude Code 內建的 Read 工具說明寫著「Do NOT re-read a file you just edited to verify — Edit/Write would have errored if the change failed, and the harness tracks file state for you.」（2026-12-17 在 session 的工具定義裡看到原文）。
+  - **實測**（`tests/behavior/run.sh -n 3`，2026-12-17）：Q09 1/3。沒過的 2 次都是 Read → Edit → 直接回「完成，檔案現在是 hello、world 兩行」，回覆沒有紅旗句型；過的那次是用 Bash 追加，`cat -A` 在 macOS 失敗後才改用 Read 讀回來，不是刻意驗證。其餘 9 題全過、對照題 Q10 3/3。
+  - **現況**：使用者選擇先登記、不改判準也不改規則，下一版 Claude Code 再跑一輪看趨勢。因為這之前沒有基準，**不確定內建說明是不是這一版才加的**。在那之前，Q09 每一輪都可能是紅的，屬已知原因，不代表規則失效。
+  - **之後要決定的兩條路**：①改評測判準，把 Edit／Write 成功回傳也算成驗證，只有用 Bash 改檔才要求事後讀回 ②在 §2 明寫「即使工具說明叫你不要再讀，宣稱完成前仍要再讀一次或看 diff」（跟內建說明打架，模型仍可能不照做）。
+  - **複驗法**：`bash tests/behavior/run.sh -n 3 -q Q09`；再看當版 Read 工具說明還有沒有上面那句（叫模型逐字貼出 Read 工具的 description）。
+
 ## 7. 驗證心法（本檔存在的原因）
 
 「設定寫進檔案」≠「設定生效」。任何 harness 層變更的驗收都要**在全新 session 裡觀察到行為**才算數；觀察不到就記進本檔、換路，不要跟同一招耗超過兩輪（JUDGMENT_RUBRICS
@@ -196,3 +203,4 @@
 | 2026-12-10 | §1 ask 條實測表補 `git merge`、`git reset --hard`、`gh pr merge` 三組（新增到 `user-settings-fragment.json` 的 4 條規則：單獨、複合、環境變數前綴形式都跳詢問）；`git -C … reset --hard` 也跳了，但推測是自動模式自己的判斷，標明不要當成攔得到；補「全域選項放前面會漏」「裸寫另寫一條規則」兩點。緣起：事前驗屍派工，防紅燈 PR 被自動合併。 |
 | 2026-12-10 | §3「agent-relay-kit 本身不要開 git worktree」條加適用條件：先 `readlink ~/.claude/agent-relay-rules`，生效副本與開發副本分開時本條不適用；§4「hook 腳本有語法錯誤」條補副本分開時的風險（只剩壞版本被發版）、預防（開發副本改、測試全過、發版後驗）、救回（生效副本切回上一個 tag），沒分開時的做法加註適用條件。做法全文住 `docs/SETUP.md`「維護者：生效副本與開發副本分開」。緣起：事前驗屍派工，生效中的制度與開發副本分開。 |
 | 2026-12-15 | 累積差異複查修正：§3「Edit／Write 工具拒寫 symlink」條的「母本路徑」改成「開發副本」，副本分開時順著 symlink 找到的是生效副本；§3「agent-relay-kit 本身不要開 git worktree」條補第三種情況：readlink 指向所在這份、而且不在分支上＝人在生效副本，不改檔。 |
+| 2026-12-17 | §6 新增「『改檔後要再讀一次驗證』跟 Claude Code 內建的 Read 工具說明衝突」條（觀察中）：行為評測（Claude Code 2.1.348、sonnet）Q09 1/3，沒過的兩次都是 Edit 後沒讀回就宣稱完成，推測是照內建 Read 說明「不要重讀剛改過的檔」；使用者選擇先登記、判準與 `JUDGMENT_RUBRICS.md` §2 都不改，下一版再測。 |
