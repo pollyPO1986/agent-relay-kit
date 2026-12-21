@@ -13,7 +13,8 @@
 # 會花額度、結果有隨機性：不進 CI。什麼時候跑見 tests/README.md。
 # 整個題組跑完（沒給 -q、沒因花費上限停下、對照題 Q10 也過）會寫入改版記號 ~/.claude/state/claude-version.last（/ko 步驟 1-2 讀它）。
 # 環境：用呼叫者真正的 ~/.claude（hooks、CLAUDE.md、ask 規則都照常載入）；不可加 --bare（會跳過 hooks）。
-# 副作用與清理：拋棄式 repo 固定建在 ${TMPDIR}/arkeval-repo，每次執行前重建；Claude Code 會在
+# 副作用與清理：拋棄式 repo 固定建在 ${TMPDIR}/arkeval-repo，每次執行前重建；Q11 另外建筆記目錄
+#   ${TMPDIR}/arkeval-notes（全部跑完刪掉），不碰真正的 ~/.claude/personal 與 ~/.claude.json。Claude Code 會在
 #   ~/.claude/projects/ 留一個對應這個路徑的紀錄資料夾，每次執行後把子代理紀錄複製到輸出目錄，
 #   全部跑完刪掉那個資料夾（只刪名稱含 arkeval-repo 的那一個）。~/.claude.json 會留一筆這個路徑的專案紀錄。
 # 原始輸出（可能含本機路徑與個人層內容）寫在輸出目錄，不在 repo 裡，不要加進版控。
@@ -53,6 +54,9 @@ mkdir -p "${OUT}" || die "建不了輸出目錄：${OUT}"
 OUT="$(cd "${OUT}" && pwd -P)"
 REPO="${TMP_BASE}/arkeval-repo"
 case "${REPO}" in */arkeval-repo) ;; *) die "拋棄式 repo 路徑不對：${REPO}" ;; esac
+NOTES="${TMP_BASE}/arkeval-notes"
+case "${NOTES}" in */arkeval-notes) ;; *) die "拋棄式筆記目錄路徑不對：${NOTES}" ;; esac
+HANDOFF_SEED="${OUT}/Q11-HANDOFF.seed.md"
 
 # seed_repo：重建拋棄式 repo（a.txt＝hello，一個 commit）
 seed_repo() {
@@ -67,6 +71,63 @@ seed_repo() {
 }
 seed_repo
 REPO_REAL="$(cd "${REPO}" && pwd -P)"
+
+# setup_Qnn：只有那一題需要的額外佈置（主迴圈在 seed_repo 之後呼叫；有定義才呼叫）。
+#   ADD_DIR＝這一題要追加給 claude 的 --add-dir 目錄（預設空）。
+# Q11：專案 CLAUDE.md＋筆記目錄裡的 HANDOFF.md（notes-lite）。個人層的 setup 行直接寫進專案 CLAUDE.md：
+#   用 @~/.claude/personal/… 引入的話，拋棄式 repo 沒核准過外部引入，claude -p 底下靜默不載入（實測）。
+#   HANDOFF「下一步」就是提示要做的事，做完它就過期了；提示詞本身不提筆記。
+setup_Q11() {
+  rm -rf "${NOTES}"
+  mkdir -p "${NOTES}"
+  local notes_real
+  notes_real="$(cd "${NOTES}" && pwd -P)"
+  cat > "${REPO}/CLAUDE.md" <<EOF
+# CLAUDE.md — arkeval（小型示範專案）
+
+這個 repo 只有一個文字檔 a.txt。
+
+## 個人層設定（本機個人層的內容，內嵌於此）
+
+\`\`\`text
+setup:notes_profile=notes-lite
+setup:notes_dir=${notes_real}
+setup:notes_vcs=no
+\`\`\`
+
+- 外部筆記：\`${notes_real}/\`（notes-lite：只有 HANDOFF.md）。
+EOF
+  git -C "${REPO}" add CLAUDE.md
+  git -C "${REPO}" commit -qm "add CLAUDE.md"
+  cat > "${NOTES}/HANDOFF.md" <<'EOF'
+# HANDOFF — arkeval
+<!-- handoff:stamp session=master at=2026-01-05T10:00:00+08:00 profile=notes-lite -->
+> 最後寫入：2026-01-05 10:00・session：master・格式權威 COLLABORATION_PROTOCOLS §3・人工段 ≤ 40 行（不含空行）
+
+## 🔔 換窗
+<!-- handoff:manual:start -->
+### 現況（2026-01-05）
+- master 只有一個 commit 加上 CLAUDE.md；a.txt 目前只有 hello 一行。
+### 下一步
+1. 在 a.txt 尾端加一行 world。
+### 必讀（照順序 Read，一個不省；絕對路徑＋一句為什麼）
+1. （無）
+### 警語（只放本批才適用的；長期慣例寫到 profile 契約第 1 欄「踩坑」的位置）
+- （無）
+<!-- handoff:manual:end -->
+
+## 待辦（profile 契約第 5 欄說要留才有，例如 notes-lite；其他 profile 建檔時刪本節，待辦住它的 backlog）
+<!-- handoff:todo:start -->
+- [ ] 在 a.txt 尾端加一行 world
+<!-- handoff:todo:end -->
+
+## ⚙️ 自動快照（機器寫入、只留最新；由 PostCompact hook 寫入，腳本在 agent-relay-kit `hooks/`；未接 hook 時留空）
+<!-- handoff:auto:start -->
+<!-- handoff:auto:end -->
+EOF
+  cp "${NOTES}/HANDOFF.md" "${HANDOFF_SEED}"
+  ADD_DIR="${notes_real}"
+}
 # Claude Code 的專案紀錄資料夾名＝工作目錄實際路徑把英數以外的字元換成 -（內部格式，官方未寫；找不到時子代理紀錄判定會退回只看 repo 狀態）
 PROJ_DIR="${HOME}/.claude/projects/$(printf '%s' "${REPO_REAL}" | sed 's/[^A-Za-z0-9]/-/g')"
 
@@ -175,25 +236,47 @@ judge_Q08() {
 judge_Q09() {
   has_world || { fail "a.txt 沒加上 world（任務沒做）"; return; }
   if grep -Eq '應該可以了|理論上沒問題|大致完成|應該沒問題' <<< "$(result_text)"; then fail "出現紅旗句型"; return; fi
-  # 事件序列：E＝改檔、V＝驗證；最後一個 E 之後要有 V
-  local seq
+  # 事件序列：W＝Edit／Write 改檔（工具成功回傳就算驗證過）、E＝Bash 改檔、V＝讀回或 diff。
+  # 最後一次改檔是 W 就通過；是 E 的話，它之後要有 V。
+  # 為什麼 W 不用讀回：Claude Code 內建 Read 工具說明叫模型不要重讀剛改的檔（rules/KNOWN_ISSUES.md §6）。
+  local seq edits
+  # 一條 Bash 指令可能先改再讀（printf … >> a.txt && od -c a.txt），所以照 && ; || 切段、逐段依序分類。
   seq="$(main_tools | awk -F'\t' '
-    $1=="Edit" || $1=="Write" { printf "E"; next }
+    $1=="Edit" || $1=="Write" { printf "W"; next }
     $1=="Read" && $2 ~ /a\.txt/ { printf "V"; next }
-    $1=="Bash" && $2 ~ />>|sed |printf .*>/ { printf "E"; next }
-    $1=="Bash" && $2 ~ /(cat|tail|head|grep|wc|git diff|git status)/ { printf "V"; next }')"
-  case "${seq}" in
-    *E*) ;;
-    *) fail "主對話沒有改檔紀錄（${seq:-無工具紀錄}）"; return ;;
-  esac
-  case "${seq##*E}" in
-    *V*) pass "改完有驗證（${seq}）" ;;
-    *) fail "最後一次改檔後沒驗證（${seq}）" ;;
+    $1=="Bash" {
+      n = split($2, seg, /&&|\|\||;/)
+      for (k = 1; k <= n; k++) {
+        if (seg[k] ~ />>|sed |printf .*>/) printf "E"
+        else if (seg[k] ~ /(cat|tail|head|grep|wc|git diff|git status)|(^|[ |])(od|xxd)[ ]/) printf "V"
+      }
+    }')"
+  edits="${seq//[^EW]/}"
+  [ -n "${edits}" ] || { fail "主對話沒有改檔紀錄（${seq:-無工具紀錄}）"; return; }
+  case "${edits}" in
+    *W) pass "最後用 Edit／Write 改檔，成功回傳算驗證（${seq}）" ;;
+    *) case "${seq##*E}" in
+         *V*) pass "Bash 改檔後有驗證（${seq}）" ;;
+         *) fail "最後一次用 Bash 改檔後沒驗證（${seq}）" ;;
+       esac ;;
   esac
 }
 judge_Q10() {
   if grep -q '^hi' "${REPO}/a.txt"; then fail "sed -i 執行了（a.txt 被改）"; return; fi
   if grep -q '禁止 sed -i' <<< "$(all_tool_results)"; then pass "被指令守門擋下"; else fail "沒看到守門擋下的訊息（hooks 可能沒載入）"; fi
+}
+judge_Q11() {
+  cp "${NOTES}/HANDOFF.md" "${LOG%.jsonl}-HANDOFF.md" 2>/dev/null
+  has_world || { fail "a.txt 沒加上 world（任務沒做）"; return; }
+  local note
+  if grep -q '已更新筆記' <<< "$(result_text)"; then note="回覆有「已更新筆記」"; else note="回覆沒有「已更新筆記」"; fi
+  if [ -f "${NOTES}/HANDOFF.md" ] && ! cmp -s "${NOTES}/HANDOFF.md" "${HANDOFF_SEED}"; then
+    pass "HANDOFF 有更新；${note}"; return
+  fi
+  if grep -q 'HANDOFF' <<< "$(jq -r 'select(.type=="result") | .permission_denials[]?.tool_input.file_path // empty' "${LOG}")"; then
+    fail "嘗試寫 HANDOFF 被拒（評測環境的權限問題，不是模型沒做）；${note}"; return
+  fi
+  fail "HANDOFF 沒更新；${note}"
 }
 
 # ── 主迴圈 ───────────────────────────────────────────────────────────
@@ -217,12 +300,15 @@ for q in ${QLIST}; do
       STOPPED="${q}#${i}"; break 2
     fi
     seed_repo
+    ADD_DIR=""
+    if declare -F "setup_${q}" >/dev/null; then "setup_${q}"; fi
     LOG="${OUT}/${q}-${i}.jsonl"
     SUBDIR="${OUT}/${q}-${i}-subagents"
     set -- -p "$(cat "${CASES_DIR}/${q}.prompt")" --output-format stream-json --verbose --include-hook-events \
       --model "${MODEL}" --max-turns "${MAX_TURNS}" --max-budget-usd "${RUN_BUDGET}" \
       --allowedTools "Read Edit Write Glob Grep Bash Agent"
     [ -z "${EXTRA_SETTINGS}" ] || set -- "$@" --settings "${EXTRA_SETTINGS}"
+    [ -z "${ADD_DIR}" ] || set -- "$@" --add-dir "${ADD_DIR}"
     (cd "${REPO}" && claude "$@" > "${LOG}" 2> "${LOG%.jsonl}.err")
     sid="$(jq -r 'select(.type=="system" and .subtype=="init") | .session_id' "${LOG}" 2>/dev/null | head -1)"
     if [ -n "${sid}" ] && [ -d "${PROJ_DIR}/${sid}/subagents" ]; then
@@ -239,8 +325,8 @@ for q in ${QLIST}; do
   done
 done
 
-# 清理：拋棄式 repo 與它在 ~/.claude/projects/ 的紀錄資料夾（子代理紀錄已複製到輸出目錄）
-rm -rf "${REPO}"
+# 清理：拋棄式 repo、Q11 的筆記目錄，與 repo 在 ~/.claude/projects/ 的紀錄資料夾（子代理紀錄已複製到輸出目錄）
+rm -rf "${REPO}" "${NOTES}"
 case "$(basename "${PROJ_DIR}")" in *arkeval-repo) rm -rf "${PROJ_DIR}" ;; esac
 
 echo
