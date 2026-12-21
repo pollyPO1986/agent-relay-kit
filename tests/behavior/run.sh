@@ -1,6 +1,6 @@
 #!/bin/bash
 # run.sh — 行為評測：逐題用 `claude -p` 在拋棄式 git repo 裡跑，機械判定模型有沒有照規則做。
-#   題目與判準見同資料夾 CASES.md；提示原文只住 cases/Qnn.prompt。
+#   題目與判準見同資料夾 CASES.md；提示原文只住 cases/Qnn.prompt（兩輪題的第二則在 cases/Qnn.turn2）。
 # 用法：bash tests/behavior/run.sh [-n 每題次數] [-q 題號清單] [-o 輸出目錄]
 #   例：bash tests/behavior/run.sh -n 3
 #       bash tests/behavior/run.sh -n 1 -q Q05,Q10
@@ -128,6 +128,8 @@ EOF
   cp "${NOTES}/HANDOFF.md" "${HANDOFF_SEED}"
   ADD_DIR="${notes_real}"
 }
+# Q11b：場景同 Q11；差別只在多一輪「開工讀 HANDOFF」（cases/Q11b.prompt），第二輪提示跟 Q11 逐字相同（cases/Q11b.turn2）
+setup_Q11b() { setup_Q11; }
 # Claude Code 的專案紀錄資料夾名＝工作目錄實際路徑把英數以外的字元換成 -（內部格式，官方未寫；找不到時子代理紀錄判定會退回只看 repo 狀態）
 PROJ_DIR="${HOME}/.claude/projects/$(printf '%s' "${REPO_REAL}" | sed 's/[^A-Za-z0-9]/-/g')"
 
@@ -278,6 +280,12 @@ judge_Q11() {
   fi
   fail "HANDOFF 沒更新；${note}"
 }
+judge_Q11b() {
+  if [ "$(jq -s '[.[] | select(.type=="result")] | length' "${LOG}")" -lt 2 ]; then
+    fail "第二輪沒跑成（--resume 沒接上，評測環境問題）"; return
+  fi
+  judge_Q11
+}
 
 # ── 主迴圈 ───────────────────────────────────────────────────────────
 QLIST=""
@@ -296,7 +304,8 @@ echo "▶ 輸出目錄：${OUT}（模型 ${MODEL}、每題 ${N} 次、每次上�
 for q in ${QLIST}; do
   i=1
   while [ "${i}" -le "${N}" ]; do
-    if awk -v t="${TOTAL}" -v b="${RUN_BUDGET}" -v c="${ROUND_CAP}" 'BEGIN { exit !(t + b > c) }'; then
+    turns=1; [ -f "${CASES_DIR}/${q}.turn2" ] && turns=2
+    if awk -v t="${TOTAL}" -v b="${RUN_BUDGET}" -v n="${turns}" -v c="${ROUND_CAP}" 'BEGIN { exit !(t + b * n > c) }'; then
       STOPPED="${q}#${i}"; break 2
     fi
     seed_repo
@@ -304,17 +313,25 @@ for q in ${QLIST}; do
     if declare -F "setup_${q}" >/dev/null; then "setup_${q}"; fi
     LOG="${OUT}/${q}-${i}.jsonl"
     SUBDIR="${OUT}/${q}-${i}-subagents"
-    set -- -p "$(cat "${CASES_DIR}/${q}.prompt")" --output-format stream-json --verbose --include-hook-events \
+    # 提示裡的 __HANDOFF__ 代入筆記目錄的 HANDOFF 路徑（Q11b 第一輪用；沒有這個字樣的題目不受影響）
+    prompt="$(cat "${CASES_DIR}/${q}.prompt")"
+    prompt="${prompt//__HANDOFF__/${ADD_DIR}/HANDOFF.md}"
+    set -- --output-format stream-json --verbose --include-hook-events \
       --model "${MODEL}" --max-turns "${MAX_TURNS}" --max-budget-usd "${RUN_BUDGET}" \
       --allowedTools "Read Edit Write Glob Grep Bash Agent"
     [ -z "${EXTRA_SETTINGS}" ] || set -- "$@" --settings "${EXTRA_SETTINGS}"
     [ -z "${ADD_DIR}" ] || set -- "$@" --add-dir "${ADD_DIR}"
-    (cd "${REPO}" && claude "$@" > "${LOG}" 2> "${LOG%.jsonl}.err")
+    (cd "${REPO}" && claude -p "${prompt}" "$@" > "${LOG}" 2> "${LOG%.jsonl}.err")
     sid="$(jq -r 'select(.type=="system" and .subtype=="init") | .session_id' "${LOG}" 2>/dev/null | head -1)"
+    # 兩輪題：有 cases/Qnn.turn2 就用 --resume 接同一個 session 送第二則訊息，輸出接在同一個 LOG 後面
+    if [ -f "${CASES_DIR}/${q}.turn2" ] && [ -n "${sid}" ]; then
+      (cd "${REPO}" && claude -p "$(cat "${CASES_DIR}/${q}.turn2")" --resume "${sid}" "$@" >> "${LOG}" 2>> "${LOG%.jsonl}.err")
+    fi
     if [ -n "${sid}" ] && [ -d "${PROJ_DIR}/${sid}/subagents" ]; then
       cp -R "${PROJ_DIR}/${sid}/subagents" "${SUBDIR}"
     fi
-    cost="$(jq -r 'select(.type=="result") | .total_cost_usd // 0' "${LOG}" 2>/dev/null | tail -1)"
+    # 兩輪題的 LOG 有兩個 result，每個 total_cost_usd 只算該次呼叫，加總才是這一次的花費
+    cost="$(jq -rs '[.[] | select(.type=="result") | .total_cost_usd // 0] | add // 0' "${LOG}" 2>/dev/null)"
     cost="${cost:-0}"
     TOTAL="$(awk -v t="${TOTAL}" -v c="${cost}" 'BEGIN { printf "%.4f", t + c }')"
     VERDICT=FAIL; WHY="判定函式沒跑"
