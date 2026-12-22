@@ -17,7 +17,7 @@
 | 檔案 | 測什麼 | 跑法（任何位置皆可） |
 | --- | --- | --- |
 | `run-bash-guard-tests.sh`＋`bash-guard-cases.tsv` | `hooks/bash-guard.sh` 指令守門：該擋的擋、該放行的放行（案例住 tsv，改正則前先加案例） | `bash tests/run-bash-guard-tests.sh` |
-| `run-hook-tests.sh` | 換窗快照三支（autosnapshot／remind／locate）、需求卡 hook、開場機密掃描 | `bash tests/run-hook-tests.sh` |
+| `run-hook-tests.sh` | 換窗快照三支（autosnapshot／remind／locate）、需求卡 hook、子代理硬規則 hook、開場機密掃描、跨 repo 改檔提醒 | `bash tests/run-hook-tests.sh` |
 | `run-bootstrap-smoke.sh` | `bootstrap.sh` 的佈署結果：連結建得對、該保留的沒被動、該停下的有停下 | `bash tests/run-bootstrap-smoke.sh` |
 | `behavior/run.sh`＋`behavior/cases/`＋`behavior/CASES.md` | 行為評測：模型在真實環境（你的 hooks、CLAUDE.md、ask 規則）下有沒有照規則做；題目與判準見 `CASES.md` | `bash tests/behavior/run.sh -n 3`（每題 3 次；環境變數與花費上限見腳本開頭） |
 

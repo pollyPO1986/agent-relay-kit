@@ -1,6 +1,6 @@
-# hooks/ — HANDOFF 自動快照與壓縮後提醒（筆記模組的 hooks）＋需求卡注入＋開場機密掃描＋Bash 指令守門＋子代理硬規則注入
+# hooks/ — HANDOFF 自動快照與壓縮後提醒（筆記模組的 hooks）＋需求卡注入＋開場機密掃描＋Bash 指令守門＋子代理硬規則注入＋跨 repo 改檔提醒
 
-> **這份檔案是什麼**：`hooks/` 底下 HANDOFF 三支腳本的用途、設計緣由、為什麼是兩支、怎麼開關與驗收（§1–§5）；需求卡注入 hook 見 §6、開場機密掃描見 §7、Bash 指令守門見 §8、子代理硬規則注入見 §9。
+> **這份檔案是什麼**：`hooks/` 底下 HANDOFF 三支腳本的用途、設計緣由、為什麼是兩支、怎麼開關與驗收（§1–§5）；需求卡注入 hook 見 §6、開場機密掃描見 §7、Bash 指令守門見 §8、子代理硬規則注入見 §9、跨 repo 改檔提醒見 §10。
 > **寫給誰**：日後想知道「這些 hook 在幹嘛、能不能拆」的人（含較弱模型）。
 > **權威分工**：HANDOFF 的格式與硬規則住 `rules/COLLABORATION_PROTOCOLS.md` §3；hook 的掛載設定住
 > `user-settings-fragment.json`（鏡像）與 `~/.claude/settings.json`（live）；本檔只講「為什麼這樣設計」。
@@ -145,6 +145,19 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 - **回歸測試**：`tests/run-hook-tests.sh` 的「子代理規則」案例（正常輸出、語言是 `TODO`、沒有個人層、死連結、其他語言代碼、規則檔不見）。改注入內容後，用 `tests/behavior/run.sh -q Q05,Q06,Q07,Q08` 前後各跑一輪比較。
 - **開關**：刪掉 `settings.json` 的 `hooks.SubagentStart` 段；改完開新 session 才生效。
 
+## 10. 跨 repo 改檔提醒（`cross-repo-edit.sh`）
+
+> 跟 §1–§9 無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
+
+- **要解決的問題**：使用者叫本窗「補到另一個 repo」時，模型常直接改那個 repo 的檔，沒先問要派給那個 repo 的窗還是由本窗代做（`rules/DELEGATION_TEMPLATES.md` §6-1 的反例）。§6-1 寫成文字，模型在當下不一定想得到。
+- **做法**：掛 `PreToolUse`（matcher `Edit|Write|NotebookEdit`），目標檔屬於另一個 git repo 時，用 `hookSpecificOutput.additionalContext` 注入一句事實句：目標路徑、對方 repo 根目錄、§6-1 的做法摘要。**只提醒、不擋**：不回 `permissionDecision`，工具照一般權限流程走。使用者選了由本窗代做的跨 repo 改檔很常見，擋下或跳詢問會一直打斷。
+- **「另一個 git repo」的判法**：目標檔（是 symlink 先解開）最近一層存在的資料夾，跟 cwd，各自的 `git rev-parse --git-common-dir` 不同。用 common dir 比，同一個 repo 的 worktree 與主 checkout 算同一個。經 symlink 指到生效副本（例：`~/.claude/skills/<名>/`）也會提醒，因為那是另一份 clone。
+- **不提醒**：目標不在任何 git repo（暫存區、`~/.claude/` 底下的 memory、不進版控的筆記目錄）；cwd 不在 git repo；目標在本專案的筆記目錄（個人層 `setup:notes_dir`，用 `handoff-locate.sh` 定位，筆記目錄自己是 git repo 也不提醒）。
+- **限制：提醒在工具執行之後才被模型讀到**。官方文件：additionalContext「Claude reads the reminder on the next model request」（`code.claude.com/docs/en/hooks`「Add context for Claude」）；實測（`claude -p`、sonnet）模型是在 Write 完成後才看到這句。所以它擋不住第一次跨 repo 改檔，只讓模型在下一步停下來想「這該不該由我做」。要在改之前攔下，只能改用 `permissionDecision: "ask"`（每次都跳詢問），使用者選了不這樣做。
+- **故障放行**：jq 或 git 不在、stdin 空、欄位缺、git 失敗＝exit 0 無輸出。語法錯誤除外：PreToolUse 的 exit 2＝擋下這次改檔，改這支要跑 `tests/run-hook-tests.sh`（`rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」）。
+- **回歸測試**：`tests/run-hook-tests.sh` 的「跨 repo 提醒」案例（同 repo、還不存在的資料夾、worktree、非 git 路徑、cwd 不在 repo、筆記目錄是 git repo、別的 repo、symlink 指到別的 repo、stdin 空）。單案手動測：`printf '%s' '{"tool_name":"Edit","cwd":"<repo A>","tool_input":{"file_path":"<repo B 的檔>"}}' | hooks/cross-repo-edit.sh`。
+- **開關**：刪掉 `settings.json` `hooks.PreToolUse` 裡 matcher `Edit|Write|NotebookEdit` 那組；改完開新 session 才生效。
+
 ## 變更紀錄
 
 | 日期 | 異動 |
@@ -166,3 +179,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-09 | §8「故障放行」補「語法錯誤除外（exit 2＝擋下所有 Bash 指令）」；`bash-guard.sh`、`task-card-session.sh`、`secret-scan-session.sh` 檔頭的「任何錯誤＝靜默 exit 0」改為「執行期錯誤」並註明語法錯誤除外（只改註解，`bash -n` 與兩支 hook 測試通過）。 |
 | 2026-12-11 | 新增 §9「子代理硬規則注入」（`subagent-start.sh`＋`subagent-rules.md`）：SubagentStart 以 additionalContext 注入語言＋四條規則，五種子代理實測都觸發；行為評測子代理題 0／12 → 12／12。§6 補一行「只進主對話、子代理由 §9 補」。緣起：事前驗屍第二週派工（H2、L3）。 |
 | 2026-12-15 | §6 補「缺工具警告」：`task-card-session.sh` 開場缺 jq／perl 時印一行 ⚠️（其他 hook 缺工具會靜默失效），`/ko` 另有指令式檢查。§8 補「不算誤擋、已放行」：grep／rg 樣式裡的 `\|`、引號結束標記的 heredoc 內容（比對前拿掉；開頭行有 sh／bash／eval／source 時不拿）；已知誤擋改寫成「沒加引號的 heredoc」。緣起：事前驗屍 M1、L2。 |
+| 2026-12-22 | 新增 §10「跨 repo 改檔提醒」（`cross-repo-edit.sh`）：PreToolUse（Edit／Write／NotebookEdit），目標在另一個 git repo 時注入一句指到 `DELEGATION_TEMPLATES.md` §6-1 的事實句，只提醒不擋；實測提醒在工具執行後才被模型讀到。緣起：補丁審計裁定「三個失效補丁的處置：做」。 |

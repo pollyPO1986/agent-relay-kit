@@ -13,10 +13,9 @@ description: 新 session 開場儀式 KO（Kick-off，啟動／開工；亦即 s
 
 ## 執行步驟（依序、不可跳步）
 
-### 1. 語言與規範自檢
+### 1. 語言自檢
 
 - 語言硬規則住全域個人層 `~/.claude/personal/_global.md`（已由 `~/.claude/CLAUDE.md` import）；照它回覆。若它不在 context（沒跑過 bootstrap）→ 用使用者這則訊息的語言回覆，並在步驟 4 的缺項列出。
-- 重新 attend `_global.md` §0 制度路由表（它已在 context，但你要「當作規定」而不是「當作背景」）。
 
 ### 1-1. 每月用量盤點（只檢查、只提醒，不代跑）
 
@@ -97,7 +96,7 @@ if [ -z "$v" ]; then echo "UNKNOWN"; elif [ "$v" = "$l" ]; then echo SAME; else 
 ```markdown
 ## 開工核銷（未完成）
 
-- 規範自檢：<語言／路由表 attend 狀態>
+- 語言：<照哪一層的設定回覆；全域個人層不在 context 就寫出來>
 - ❌ 缺項：<專案 CLAUDE.md 未掛個人層／個人層未設定筆記路徑／HANDOFF.md 不存在>（附你實際查的路徑）
 - 建議：打 `/setup` 完成接入；或告訴我正確路徑。
 - 📊 用量盤點提醒〔步驟 1-1 是 PENDING 才寫，格式同上〕
