@@ -94,6 +94,8 @@ description: 三層文件保鮮掃描（freshness audit）——對個人工作�
 ### memory 對照（workflow scope 才有）：已涵蓋 N／部分 N／缺 N——「缺」逐條列提案（memory 檔:要點→建議落哪個制度檔哪一節）；「應升格或改指標」候選＝超過 15 行的 memory 內文檔清單
 ```
 
+每條「確定過期」都要附 `ls`／`grep`／`diff`／Read 的佐證；寫不出佐證的不列確定過期，改列「存疑」。
+
 修法分級依 `rules/MAINTENANCE_AND_LETTER.md` §一-1；🔴 項只能列出、不可代修。「機械可驗？」欄＝該項是否純靠 `ls`／`grep`／`diff` 即可判定（其中多數可由檔尾那支工具先掃掉）。
 
 ### 6. 拍板後才做：修復＋落帳
@@ -118,12 +120,6 @@ node tools/checkDocRefs.mjs --workflow <本repo>   # scope 只有 workflow、手
 - ⚠️ **`--repo` 一定要指主 repo，不能指 worktree**——worktree 沒有 `.claude/project-rules/` 那些個人層 symlink，指過去會多出二十幾筆假警報把真問題淹掉。（實測：13 筆 → 40 筆。）
 - **語意判斷（狀態過期、雙源、已完成仍掛待辦）仍歸本 skill**，工具不碰。
 
-## 給執行模型的心法
-
-- 文件說的 ≠ 現實。每條「確定過期」都要有 ls／grep／diff／Read 的佐證；寫不出佐證＝降級成「存疑」。
-- 寧可留白不可填錯——查不到就標「查不到」，禁止用訓練記憶補。
-- 判準只有一句：**「這段文字宣稱的是『現況』嗎？」**宣稱現況且與現實不符才是過期；快照級與歷史級不是你的工作對象。
-
 ## 變更紀錄
 
 | 日期 | 變更 |
@@ -141,3 +137,4 @@ node tools/checkDocRefs.mjs --workflow <本repo>   # scope 只有 workflow、手
 | 2026-11-30 | 保鮮掃描修正：步驟 1、步驟 6 的落帳位置改成「狀態權威檔（profile 契約第 2 欄）」，補上不落帳的兩種情況（狀態權威檔沒有變更紀錄表、個人層沒有筆記設定）；機械檢查工具段只留指令與本 skill 專屬的兩條，其餘改指向 `MAINTENANCE_AND_LETTER.md` §一-5-1。 |
 | 2026-12-03 | 改名：repo 名 `claude-workflow` → `agent-relay-kit`（內文全改；變更紀錄表保留舊名，那是歷史）。 |
 | 2026-12-04 | workflow scope 現場盤點改查 `~/.claude/agent-relay-rules`、`agent-relay-hooks` 連結與 settings 的 Read 允許規則；`--repo` 警語拿掉已不存在的 `.claude/rules/` symlink。 |
+| 2026-12-22 | 補丁審計第二批：刪檔尾心法節；「寫不出佐證改列存疑」併進步驟 5。 |
