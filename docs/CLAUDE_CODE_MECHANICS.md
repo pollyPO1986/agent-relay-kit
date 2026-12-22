@@ -2,7 +2,7 @@
 
 > **這份檔案是什麼**：Claude Code 有哪些「可組裝零件」（CLAUDE.md／Skill／Subagent／Hook／Settings）、各自何時載入、進誰的 context、成本多少。
 > **為什麼需要它**：本 repo 的分層設計（通用層 vs 個人層 vs 專案層）不是美學選擇，是在管理「context 成本」與「規則遵從率」。不懂這層機制就會把規則放錯位置，得到「規範明明寫了但模型不遵守」的靜默失效。
-> **寫給誰**：要在本 repo 新增／搬動制度檔的任何 session（含較弱模型）。動手前先確認你要放的東西該用哪種零件。
+> **寫給誰**：要在本 repo 新增／搬動制度檔的任何 session。動手前先確認你要放的東西該用哪種零件。
 > **邊界**：這份講**機制**（Claude Code 怎麼運作）。講**架構決策**（我們決定怎麼用）在 `rules/` 各制度檔；講**踩坑實測**在 `rules/KNOWN_ISSUES.md`。
 > **佐證來源**：官方 `sub-agents` 文件（v2.1.226 時查證）＋ 本 repo 實測，逐條標注在文內。
 
@@ -216,3 +216,4 @@ Claude Code **不會**幫你 merge 兩份 checklist，**不會**判斷哪條規�
 | 2026-11-30 | 保鮮掃描修正：code-reviewer 的升級路徑改成派工時帶 `fable`＋`high`（Agent 工具已有 `effort` 參數），細節指向 `rules/MODEL_DISPATCH.md` §2、§3-1。 |
 | 2026-12-11 | 表格 Hook 列補「要注入 subagent 用 SubagentStart 的 additionalContext」；§3 補 SubagentStart 實測（五種子代理都注入得到）與指標 `hooks/README.md` §9。緣起：事前驗屍第二週派工（H2、L3）。 |
 | 2026-12-22 | 補丁審計第二批：刪 §8 判準示範節（重述 §1、§3、§6；「稀釋硬規則注意力」的理由併進 §1）。後面節號不重編。 |
+| 2026-12-22 | 檔頭「寫給誰」刪掉「含較弱模型」，和寫作規則的讀者說法一致。 |

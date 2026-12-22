@@ -1,7 +1,7 @@
 # hooks/ — HANDOFF 自動快照與壓縮後提醒（筆記模組的 hooks）＋需求卡注入＋開場機密掃描＋Bash 指令守門＋子代理硬規則注入＋跨 repo 改檔提醒
 
 > **這份檔案是什麼**：`hooks/` 底下 HANDOFF 三支腳本的用途、設計緣由、為什麼是兩支、怎麼開關與驗收（§1–§5）；需求卡注入 hook 見 §6、開場機密掃描見 §7、Bash 指令守門見 §8、子代理硬規則注入見 §9、跨 repo 改檔提醒見 §10。
-> **寫給誰**：日後想知道「這些 hook 在幹嘛、能不能拆」的人（含較弱模型）。
+> **寫給誰**：日後想知道「這些 hook 在幹嘛、能不能拆」的人。
 > **權威分工**：HANDOFF 的格式與硬規則住 `rules/COLLABORATION_PROTOCOLS.md` §3；hook 的掛載設定住
 > `user-settings-fragment.json`（鏡像）與 `~/.claude/settings.json`（live）；本檔只講「為什麼這樣設計」。
 > **緣起**：使用者問「context 壓縮前的處理要怎麼做」，查官方 hooks 文件後定案、實作。
@@ -180,3 +180,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-11 | 新增 §9「子代理硬規則注入」（`subagent-start.sh`＋`subagent-rules.md`）：SubagentStart 以 additionalContext 注入語言＋四條規則，五種子代理實測都觸發；行為評測子代理題 0／12 → 12／12。§6 補一行「只進主對話、子代理由 §9 補」。緣起：事前驗屍第二週派工（H2、L3）。 |
 | 2026-12-15 | §6 補「缺工具警告」：`task-card-session.sh` 開場缺 jq／perl 時印一行 ⚠️（其他 hook 缺工具會靜默失效），`/ko` 另有指令式檢查。§8 補「不算誤擋、已放行」：grep／rg 樣式裡的 `\|`、引號結束標記的 heredoc 內容（比對前拿掉；開頭行有 sh／bash／eval／source 時不拿）；已知誤擋改寫成「沒加引號的 heredoc」。緣起：事前驗屍 M1、L2。 |
 | 2026-12-22 | 新增 §10「跨 repo 改檔提醒」（`cross-repo-edit.sh`）：PreToolUse（Edit／Write／NotebookEdit），目標在另一個 git repo 時注入一句指到 `DELEGATION_TEMPLATES.md` §6-1 的事實句，只提醒不擋；實測提醒在工具執行後才被模型讀到。緣起：補丁審計裁定「三個失效補丁的處置：做」。 |
+| 2026-12-22 | 檔頭「寫給誰」刪掉「含較弱模型」，和寫作規則的讀者說法一致。 |

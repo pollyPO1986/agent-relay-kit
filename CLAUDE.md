@@ -4,7 +4,7 @@
 
 ## 這個 repo 是什麼
 
-可攜的工作憲法：把高階模型的判斷力外化成制度檔，讓後續（較弱）模型在框架下穩定自主產出。
+可攜的工作憲法：把高階模型的判斷力外化成制度檔，讓不同層級的模型在同一個框架下穩定自主產出。
 三層結構：`rules/`＝跨專案通用制度、全域個人層 `~/.claude/personal/_global.md`（語言、偏好、制度路由表；掛進 `~/.claude/CLAUDE.md`）、專案個人層 `~/.claude/personal/<專案>.md`（PERSONAL.md、個人 settings 等）。個人層**不住本 repo**：有自己的個人層母本目錄（見 `docs/SETUP.md`「個人層母本目錄」）就由 `bootstrap.sh` 以 symlink 佈署，沒有就自 `templates/` 複製真檔。
 （知識歸位拆分後，專案技術事實已入各專案 repo 版控（專案 root `CLAUDE.md` 與專案 docs）；本 repo 只留憲法。）
 
