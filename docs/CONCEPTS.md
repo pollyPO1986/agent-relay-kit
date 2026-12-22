@@ -83,44 +83,16 @@ agent-relay-kit/
 > 這節只講「現在怎麼運作」＋常見誤區＋權威檔指標，不記錄「哪天改成怎樣」的迭代過程（歷史交給
 > `git log`）。細則以各權威檔為準（每條都附出處）；有新裁定時直接更新對應條目，不另開日期段落。
 
-1. **外部筆記走「契約＋profile」**：`rules/NOTES_ARCHITECTURE.md`
-   是契約——列出制度對筆記的八項需求，以及任何結構都要守的不變式。目錄長什麼樣、骨架怎麼建、收尾搬什麼，
-   由專案選用的筆記 profile 回答（內建 `skills/notes-lite`、`skills/notes-topics`）；換窗一律住 `HANDOFF.md`。
-   **單一居所原則**：一個待辦項同一時間只住一檔。新專案由 `/setup` 照該檔 §4-1 接入。
-2. **狀態單源**：進度狀態（✅🟢🔒／待 merge／未 commit）只住「狀態權威檔」（專案筆記 profile 契約第 2 欄，例 notes-lite 是 `HANDOFF.md` 的待辦段）；其他筆記檔要麼寫「狀態見待辦檔」、要麼標日期當點時快照（可過期）。收尾多一步「同步掃描」：用本次任務關鍵字 grep 筆記目錄、逐提及處核銷。誤區：別把 ✅ 進度抄進 decisions／plan 檔——那就是製造第二份會過期的狀態。權威：
-   `rules/COLLABORATION_PROTOCOLS.md` §1 規則 2。
-3. **註解可核銷化**：唯一判準＝「這行註解在合併三個月後，對下一個讀 code 的人還有用嗎」；對 reviewer／指揮官說的話（依規範、修正了、待確認）一律放回報、不放 code。權威：
-   `rules/CODING_STYLE.md`
-   §1；派工模板已內建同句（`rules/DELEGATION_TEMPLATES.md`）。
-4. **專案技術事實與個人習慣分家（知識歸位拆分，舊稱 C 形拆分）**：**專案技術範圍**（tech
-   stack 鎖版、架構、OpenAPI 流程、審查清單）住該專案 repo、入版控（root
-   `CLAUDE.md`＋`project-facts.md`＋
-   `review-checklist.md`＋`.claude/settings.json`）；**個人習慣**住個人層兩層（不在本 repo）：跨專案的（語言偏好、互動偏好、§0 路由表）在 `_global.md`，經 `~/.claude/personal/_global.md`＋`~/.claude/CLAUDE.md` 末行 `@import` 載入；單一專案的（筆記位置、skills 工具鏈、個人 permissions）在該專案的 `PERSONAL.md`，經
-   `~/.claude/personal/<專案名>.md`＋專案 CLAUDE.md 末行
-   `@import`
-   載入。**專案層覆寫全域層。**誤區：①改專案技術文件→改**專案 repo**、不是本 repo；②改個人層→仍走本 repo 母本；③同事 clone 專案沒有個人層檔案＝正常（import 靜默略過）。
-5. **換窗接續：首選
-   `/ko`，換窗住筆記目錄的 `HANDOFF.md`**：開新 session 接續工作優先打 `/ko`
-   （使用者層 skill 母本 `skills/ko/SKILL.md`，bootstrap 佈署到
-   `~/.claude/skills/ko`）——強制「實讀 HANDOFF＋必讀檔＋核銷回報才開工」，防止模型只看標題就自認讀完；`/ko` 不問問題，找不到個人層或 HANDOFF 就明說缺什麼、建議打 `/setup`、停下。HANDOFF 人工段 ≤ 40 行、自動快照段不計；每次換窗覆蓋人工段、只留最新一份；INDEX 等主檔只留一行指標。權威：`rules/COLLABORATION_PROTOCOLS.md`
-   §3。⚠️ 佈署後要**開新 session** `/ko`
-   才會出現在 skill 清單（skill 在 session 開場載入）。
-6. **專案 `CLAUDE.md` 是路由器，不是細則本體**：程式碼風格細則不在
-   `CLAUDE.md`（→ `rules/CODING_STYLE.md`）、驗證手段清單也不列舉（→
-   `rules/TESTING.md` §3）。在 `CLAUDE.md`
-   找不到細節是**正常的**，照全域個人層 `_global.md` §0 路由表跳轉即可。
-7. **skill 文件的修法分流（最容易搞錯的一條）**：專案 `.claude/skills/` 底下**由工具生成**的
-   skill 檔，發現內容過期**禁止手改**（下次工具更新會整份覆蓋、白改），正確做法是列入「重生成清單」請使用者重跑工具。
-   **專案自己手寫**、已入專案版控的 skill，跟一般專案文件一樣直接改。哪些是工具生成的、怎麼分辨，寫在該專案的個人層。
-   本 repo 的**手寫制度檔**（`rules`／`skills` 底下各 `.md`）也一律直接改母本。
-8. **commit 攔截只是「輔助網」，別當保險**：使用者層 `permissions.ask` 比對的是指令文字，換個寫法（如
-   `git -C <路徑> commit`）就**攔不到**（行為全文見 `rules/KNOWN_ISSUES.md` §1）。不自動 commit 的第一道防線是協定本身（`rules/COLLABORATION_PROTOCOLS.md`
-   §1）——看到「已攔」兩字別誤讀成「系統會全擋、我可以放心跑」。
-9. **制度會過期，靠 `/audit-workflow`
-   保鮮**：milestone 收尾／換 phase／大改 harness 後跑一次——建事實清單→逐檔比對→物證驗證→分級回報，**拍板才修**；結果落帳於該專案的狀態權威檔（＝下次掃描起點；沒有落帳位置的專案下次全量重掃）。權威：`rules/MAINTENANCE_AND_LETTER.md`
-   §一-5＋ `skills/audit-workflow/SKILL.md`。
-
-10. **context 壓縮不再靠人記得**：PostCompact hook 把壓縮摘要寫進 `HANDOFF.md` 自動快照段，SessionStart（compact）hook 注入「先讀 HANDOFF」提醒；為什麼是兩支、怎麼開關與驗收＝`hooks/README.md`。沒接筆記模組的專案靜默零影響。
+1. **外部筆記走「契約＋profile」**：目錄結構由專案選的筆記 profile 決定，換窗一律住 `HANDOFF.md`。權威：`rules/NOTES_ARCHITECTURE.md`。
+2. **狀態單源**：進度狀態只住「狀態權威檔」，其他筆記檔不抄一份。權威：`rules/COLLABORATION_PROTOCOLS.md` §1 規則 2。
+3. **註解判準**：合併三個月後對讀 code 的人沒用的註解不寫，對 reviewer 說的話放回報。權威：`rules/CODING_STYLE.md` §1。
+4. **專案事實與個人習慣分家**：專案技術事實入該專案 repo 版控，個人習慣住個人層兩層，專案層覆寫全域層。權威：`rules/MAINTENANCE_AND_LETTER.md` §一-2-1、`docs/SETUP.md`「接入新專案」。
+5. **換窗接續**：開新 session 打 `/ko`，它讀 `HANDOFF.md` 與必讀檔後停下等指示。權威：`skills/ko/SKILL.md`、`rules/COLLABORATION_PROTOCOLS.md` §3。
+6. **專案 `CLAUDE.md` 是路由器**：裡面找不到細節是正常的，照全域個人層 `_global.md` §0 路由表跳轉。
+7. **skill 文件的修法分流**：工具生成的 skill 禁止手改（更新時整份覆蓋），列入「重生成清單」請使用者重跑工具；手寫的（含本 repo 的 `rules`／`skills`）直接改母本，哪些是生成的寫在該專案個人層。
+8. **commit 攔截只是輔助網**：`permissions.ask` 換個指令寫法就攔不到，第一道防線是協定本身。權威：`rules/KNOWN_ISSUES.md` §1。
+9. **制度保鮮**：milestone 收尾、大改 harness 後跑 `/audit-workflow`，拍板才修。權威：`rules/MAINTENANCE_AND_LETTER.md` §一-5。
+10. **context 壓縮不靠人記得**：hook 自動寫快照並提醒重讀 `HANDOFF.md`。權威：`hooks/README.md`。
 
 ## 自訂筆記 profile
 

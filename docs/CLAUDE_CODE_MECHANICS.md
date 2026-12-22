@@ -16,7 +16,7 @@
 | **Hook** | `settings.json` 的 `hooks` 區 | 特定事件觸發，跑外部指令 | 多數事件不進 context（是攔截器）；`SessionStart`、`UserPromptSubmit` 的 stdout 或 `additionalContext` 會注入**主對話**，但**不進 subagent**（見 §3）；要注入 subagent 用 `SubagentStart` 的 `additionalContext` | 多數為零；有注入的事件每次都佔 context |
 | **Settings／permissions** | `settings.json` | 啟動時 | 不是 context，是行為約束 | 零 |
 
-**用法判準**：規則要「永遠在場」→ CLAUDE.md（但要極省）；規則「只在做某類事時需要」→ Skill；需要「乾淨眼睛或限制工具」→ Subagent；要「機械式強制」→ Hook／permissions。
+**用法判準**：規則要「永遠在場」→ CLAUDE.md（但要極省：每個 session 都付的固定成本，塞多了會稀釋真正硬規則的注意力）；規則「只在做某類事時需要」→ Skill；需要「乾淨眼睛或限制工具」→ Subagent；要「機械式強制」→ Hook／permissions。
 
 ## 2. 機制一：Subagent 是「換一顆腦袋」，不是「開一個分身」
 
@@ -131,13 +131,6 @@ Claude Code **不會**幫你 merge 兩份 checklist，**不會**判斷哪條規�
 | 「改 agent 定義要重開 session」 | 改**內容**會熱載入。只有「該 scope 的 `agents/` 資料夾是 session 開始**之後**才建立」那次要重開 | `rules/MODEL_DISPATCH.md` §3-1 |
 | 「Skill 寫好模型就一定會叫」 | Skill 是**按需**載入，靠 description 比對，是機率性的。要**保證**到場，只有三條路：agent frontmatter `skills:` preload／使用者打 `/<名>`／寫進 CLAUDE.md 路由表或 `/ko` 步驟 | §1、§4 |
 
-## 8. 給弱模型的判準示範
-
-- ✅ 正例：一條「所有 API 呼叫走 BFF」的硬規則要讓審查員遵守 → 寫進 `agents/code-reviewer.md` body（system prompt 位階），或寫進被 preload 的 base skill。
-- ❌ 反例：把同一條規則寫進 `docs/` 某個檔，然後在 agent body 寫「請參考 docs/XXX.md」——模型可能不讀，你會得到靜默失效。
-- ❌ 反例：因為「切版很重要」就把切版做成 subagent——重要性不是判準（§6），切版需要人在迴圈裡，做成 subagent 等於付了隔離的代價卻沒有收益。
-- ❌ 反例：把大量參考資料塞進 `~/.claude/CLAUDE.md` 求保險——那是每個 session 都付的固定成本，會稀釋真正硬規則的注意力。
-
 ## 9. FAQ（實際問過的問題與結論）
 
 > 這一節收錄使用者在設計本 repo 架構時實際問過的問題與查證結論。
@@ -222,3 +215,4 @@ Claude Code **不會**幫你 merge 兩份 checklist，**不會**判斷哪條規�
 | 2026-11-24 | 內文日期瘦身（CODING_STYLE §6-1）：修改足跡標籤（〔…立／增訂／定〕）刪除；正反例與實證留事件、刪日期；查證錨點留出處與版本號、刪日期；只剩歷史的子句刪除。 |
 | 2026-11-30 | 保鮮掃描修正：code-reviewer 的升級路徑改成派工時帶 `fable`＋`high`（Agent 工具已有 `effort` 參數），細節指向 `rules/MODEL_DISPATCH.md` §2、§3-1。 |
 | 2026-12-11 | 表格 Hook 列補「要注入 subagent 用 SubagentStart 的 additionalContext」；§3 補 SubagentStart 實測（五種子代理都注入得到）與指標 `hooks/README.md` §9。緣起：事前驗屍第二週派工（H2、L3）。 |
+| 2026-12-22 | 補丁審計第二批：刪 §8 判準示範節（重述 §1、§3、§6；「稀釋硬規則注意力」的理由併進 §1）。後面節號不重編。 |
