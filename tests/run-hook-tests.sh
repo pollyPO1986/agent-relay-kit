@@ -1,5 +1,5 @@
 #!/bin/bash
-# run-hook-tests.sh — hooks 回歸測試：HANDOFF 三支（autosnapshot／remind／locate）、需求卡 hook、子代理硬規則 hook、開場機密掃描。
+# run-hook-tests.sh — hooks 回歸測試：HANDOFF 三支（autosnapshot／remind／locate）、需求卡 hook、子代理硬規則 hook、開場機密掃描、跨 repo 改檔提醒。
 # 用法：bash tests/run-hook-tests.sh（repo 根目錄或任何位置皆可）。全部符合＝exit 0；有不符＝列出並 exit 1。
 # 全在暫存目錄裡跑：HOME 換成假的、專案與筆記目錄都是暫存的，不碰真的 ~/.claude、個人層與筆記。
 # 依賴 jq、git、perl（hook 本身也要）。bash 3.2 相容。CI：.github/workflows/shell-checks.yml。
@@ -226,6 +226,39 @@ check "機密掃描：不印出 token 內容" lacks "${out}" "${fake}"
 rm -f "${C}/home/.claude.json" "${C}/proj/.mcp.json"
 out="$(jq -nc --arg c "${C}/proj" '{source:"startup",cwd:$c}' | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/secret-scan-session.sh")"
 check "機密掃描：乾淨時零輸出" [ -z "${out}" ]
+
+# ── 跨 repo 改檔提醒（cross-repo-edit.sh）：目標在別的 git repo 才注入；同 repo、worktree、非 git 路徑、筆記目錄都零輸出
+xrepo() {  # $1＝cwd、$2＝目標路徑、$3＝工具名（預設 Edit）；印 hook 原始輸出
+  jq -nc --arg c "$1" --arg f "$2" --arg t "${3:-Edit}" '{tool_name:$t,cwd:$c,tool_input:{file_path:$f}}' \
+    | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/cross-repo-edit.sh"
+}
+setup
+git -C "${C}/proj" -c user.email=t@example.invalid -c user.name=t commit -qm init --allow-empty
+mkdir -p "${C}/other" "${C}/plain"
+git -C "${C}/other" init -q
+git -C "${C}/proj" worktree add -q "${C}/wt" 2>/dev/null
+ln -s "${C}/other/x.md" "${C}/proj/link-to-other.md"
+out="$(xrepo "${C}/proj" "${C}/proj/a.md")"
+check "跨 repo 提醒：同 repo 零輸出" [ -z "${out}" ]
+out="$(xrepo "${C}/proj" "${C}/proj/new/deep/b.md" Write)"
+check "跨 repo 提醒：同 repo 裡還不存在的資料夾零輸出" [ -z "${out}" ]
+out="$(xrepo "${C}/wt" "${C}/proj/a.md")"
+check "跨 repo 提醒：worktree 改主 checkout 零輸出" [ -z "${out}" ]
+out="$(xrepo "${C}/proj" "${C}/plain/c.md")"
+check "跨 repo 提醒：不在 git repo 的路徑零輸出" [ -z "${out}" ]
+out="$(xrepo "${C}/plain" "${C}/other/x.md")"
+check "跨 repo 提醒：cwd 不在 git repo 零輸出" [ -z "${out}" ]
+git -C "${C}/notes" init -q
+out="$(xrepo "${C}/proj" "${H}")"
+check "跨 repo 提醒：筆記目錄（本身是 git repo）零輸出" [ -z "${out}" ]
+out="$(xrepo "${C}/proj" "${C}/other/x.md" | jq -er 'select(.hookSpecificOutput.hookEventName == "PreToolUse") | .hookSpecificOutput.additionalContext' 2>/dev/null || echo INVALID-JSON)"
+check "跨 repo 提醒：別的 repo 輸出合法 JSON" lacks "${out}" 'INVALID-JSON'
+check "跨 repo 提醒：別的 repo 指到 DELEGATION_TEMPLATES §6-1" has "${out}" 'DELEGATION_TEMPLATES.md §6-1'
+check "跨 repo 提醒：別的 repo 寫出對方 repo 路徑" has "${out}" "${C}/other"
+out="$(xrepo "${C}/proj" "${C}/proj/link-to-other.md")"
+check "跨 repo 提醒：symlink 指到別的 repo 也提醒" has "${out}" 'DELEGATION_TEMPLATES.md §6-1'
+out="$(printf '' | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/cross-repo-edit.sh"; echo "exit=$?")"
+check "跨 repo 提醒：stdin 空＝放行（exit 0、零輸出）" [ "${out}" = "exit=0" ]
 
 if [ "${fail}" -eq 0 ]; then
   echo "✅ hooks：${total} 項斷言全部符合"

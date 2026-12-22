@@ -38,7 +38,7 @@
 | ④ 個人 AI 工作流語彙 | 換窗、派工、HANDOFF、sprint 代號、「review ok 才 commit」、subagent 分工 | `rules/`；`rules/` 已有同義規則的，就從專案 repo 刪掉 |
 | ⑤ 過時或重複 | 跟現行程式碼或同 repo 另一處文件矛盾 | 有證據才標；修正或刪除 |
 
-- **刻意並存不算雙源**：通用信條（最小改動、禁止省略程式碼、class 命名風格）同時寫在 `rules/CODING_STYLE.md` 和團隊 repo 的 CLAUDE.md，是刻意的。兩份的讀者不同，同事的 AI 不會載入你的 `rules/`。團隊那份屬於 ①，就留著；只有 ②～④ 才從團隊 repo 搬走。
+- **刻意並存不算雙源**：通用信條（最小改動、class 命名風格）同時寫在 `rules/CODING_STYLE.md` 和團隊 repo 的 CLAUDE.md，是刻意的。兩份的讀者不同，同事的 AI 不會載入你的 `rules/`。團隊那份屬於 ①，就留著；只有 ②～④ 才從團隊 repo 搬走。
   - ❌ 反例：以「`rules/` 已經有了」為理由，刪掉團隊 CLAUDE.md 的「禁止省略程式碼」。結果同事的 AI 從此看不到這條。
   - ✅ 正例：把團隊文件裡的「問使用者」改成「問前端」，規則本體不動；只刪「見開發筆記 archive/…」這種只對個人筆記有意義的片段。
 - 團隊可見文件的措辭規則見 `COLLABORATION_PROTOCOLS.md` §8「團隊可見文件禁個人工作流語彙」。
@@ -103,10 +103,6 @@ audit 前或日常想快篩時跑 `node tools/checkDocRefs.mjs --repo <主repo> 
 | **symlink 斷鏈**：重灌/搬資料夾後 link 指空，制度靜默消失 | session 突然「不知道制度路由」；CLAUDE.md 讀不到 | 任何「模型好像忘了規範」的時刻，先 `ls -la` 驗 symlink，再跑 bootstrap.sh |
 | **制度與現實脫節**：專案演進（如真的導入測試框架）但 TESTING.md 還在講零框架 | 制度檔的指示與實際工具矛盾 | 大變動（新框架/新 milestone 型態）時把對應制度檔排進任務、當場更新 |
 
-### Harness 極限（誠實條款，逐字保留）
+### Harness 極限（誠實條款）
 
 拆解、驗證、多樣本評審補得了執行品質；**模糊題與品味判斷補不了**——視覺美感、文案語氣、業務優先序這類問題：不假裝有答案，給 2~3 個選項＋trade-off 讓使用者拍板，或建議使用者臨時 `/model` 切高階模型。查不到的事標註「查不到」，不編造。寧可留白，不可填錯。
-
-## 三、換窗指令（指標）
-
-換窗唯一存放位置＝該專案筆記目錄的 `HANDOFF.md`（格式與硬規則見 `rules/COLLABORATION_PROTOCOLS.md` §3；新 session 首選入口＝`/ko`）。本節原存放的 milestone 換窗指令已移除——與單一存放裁定衝突且內容過期（原文見本 repo git 歷史）。
