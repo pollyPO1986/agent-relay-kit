@@ -1,6 +1,6 @@
 # agent-relay-kit
 
-An installable workflow kit that keeps AI agents working by the rules as they hand work to each other: check in before starting, hand off between sessions, and delegate across windows and agents with fixed rules and templates, written as verifiable, auditable rule files that are kept fresh.
+An installable workflow kit that keeps AI agents working by the rules as they hand work to each other: read the handoff before starting, hand off between sessions, and delegate across windows and agents with fixed rules and templates, written as verifiable, auditable rule files that are kept fresh.
 
 "Relay" here means the rules of the collaboration process, not messaging code: messages travel over Claude Code's built-in cross-session messaging, and this repo ships no messaging code or protocol. Currently implemented for Claude Code.
 
@@ -10,19 +10,13 @@ English | [繁體中文](README.md)
 
 This file is a translation of [README.md](README.md); if the two differ, the Traditional Chinese version is correct. Only this README is in English: the rules, skills, and docs it links to are written in Traditional Chinese.
 
-## Screenshots
-
-![Kick-off check-in table in a terminal: each file that was read, its last-updated date, three key points, and the next task](docs/ko-checkin.png)
-
-After you type `/ko` in a new session, the model must read the handoff file and every file it names, then report this check-in table before it starts work; if it cannot write the key points, it has not read the file.
-
 ## Features
 
 The three things at the core of this system:
 
-- **Check in before starting**: in a new session, `/ko` makes the model read the handoff file `HANDOFF.md` and the required files, report a check-in table, then stop and wait for instructions. Skimming the headings and saying "done reading" does not pass
+- **Read the handoff before starting**: in a new session, `/ko` makes the model read the handoff file `HANDOFF.md` and the required files, report a kick-off summary (current state, next step, things to watch out for), then stop and wait for instructions
 - **Three tiers for rule changes**: 🟢 change freely / 🟡 propose first / 🔴 hands off. The tiers set who may edit a rule file and what has to happen before the edit
-- **Rubrics with positive and negative examples**: every rubric comes with a positive and a negative example, most of them rewritten from things that actually happened and the rest marked "illustrative", so weaker models have a situation to compare against
+- **Rules state the criterion and the reason**: each says when it applies and why; an example sits next to a rule only when it is rewritten from a real incident or the criterion alone could be misread
 
 Other features:
 
@@ -48,9 +42,9 @@ Other features:
 
 ## Design Decisions
 
-- **"I read it" has to be checkable**: a model saying "done reading" is an internal state nobody can see, so `/ko` requires it to report each file's last-updated date and three key points, which turns reading into behavior you can check. The cost is one extra step at every kick-off; in return, work never starts with the rules unread.
-- **Three tiers for rule changes**: rule files take effect immediately through symlinks, so one bad edit affects the sessions of every project at once. Only changes like adding an example or fixing a typo can be made freely; changing a rubric needs a diff proposal first; the deploy script and the hooks structure need the user's explicit authorization.
-- **Rubrics with positive and negative examples**: weaker models cannot act on an abstract line like "keep quality high". Every rubric comes with a positive and a negative example, most of them rewritten from things that actually happened (with project details replaced by generic wording), so the model has a situation to compare against.
+- **Report a summary before starting**: pasting half a handoff and having the model start without reading it has actually happened. So `/ko` requires it to read the handoff file and the required files, then report the current state, the next step, and things to watch out for, so you can see which job it picked up before it starts. The cost is one extra step at every kick-off.
+- **Three tiers for rule changes**: rule files take effect immediately through symlinks, so one bad edit affects the sessions of every project at once. Only changes like adding a pitfall entry or fixing a typo can be made freely; changing a rubric needs a diff proposal first; the deploy script and the hooks structure need the user's explicit authorization.
+- **Criteria and reasons rather than piles of examples**: an abstract line like "keep quality high" cannot be acted on. A rule has to say when it applies and why, so the model can judge a case the rule does not name; examples that restate the rule only take up context, so they are added only when rewritten from a real incident or when the rule is easy to misread.
 - **Personal settings do not live in this repo**: one system has to serve many projects, and personal preferences should not go into a team's version control. So personal settings sit in a separate directory and `bootstrap.sh` deploys them by symlink; without such a directory, the templates in `templates/` are copied instead.
 - **Not packaged as a Claude Code plugin**: a plugin cannot deploy `rules/` or the `@import` of personal settings, and it would put every slash command under a namespace and so rename it. The core therefore stays deployed by `bootstrap.sh`.
 
@@ -80,7 +74,7 @@ Next, merge `permissions.allow`, `permissions.ask`, and `hooks` from `user-setti
 ## Usage
 
 - The first time you open Claude Code in a project, type `/setup` and answer the questions about language, notes structure, and notes location.
-- At the start of every new session after that, type `/ko`; once you see the check-in table, you can hand over the work.
+- At the start of every new session after that, type `/ko`; once you see the kick-off summary, you can hand over the work.
 - After wrapping up a phase or making large settings changes, type `/audit-workflow` to scan for stale information.
 - If you have your own personal settings directory, first point the environment variable `PERSONAL_SETTINGS_DIR` at it, then run `./bootstrap.sh --adopt <project-name> <project-path>` to adopt your existing personal settings.
 

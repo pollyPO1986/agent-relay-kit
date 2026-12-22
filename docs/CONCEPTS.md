@@ -36,7 +36,7 @@ agent-relay-kit/
 │   ├── RELEASING.md                ← 版號判準（「不動手會不會壞」四類）、發版步驟、Release 升級須知格式
 │   └── PULL_REQUEST_TEMPLATE.md    ← GitHub 開 PR 時自動帶入的內文範本
 ├── skills/                         ← 使用者層自訂 skills 母本（佈署到 ~/.claude/skills/，跨專案、所有 worktree 生效）
-│   ├── ko/SKILL.md                 ← /ko：新 session 開場定向儀式（讀 HANDOFF.md＋核銷回報才開工；不問、缺檔即停）
+│   ├── ko/SKILL.md                 ← /ko：新 session 開場定向儀式（讀 HANDOFF.md＋回報開工摘要才開工；不問、缺檔即停）
 │   ├── setup/SKILL.md              ← /setup：接入專案的問答入口（語言、筆記 profile、筆記位置；寫兩層個人層、建 HANDOFF.md 與 profile 骨架）
 │   ├── notes-lite/SKILL.md         ← 筆記 profile：只有 HANDOFF.md（/setup 預設推薦）
 │   ├── notes-topics/SKILL.md       ← 筆記 profile：一議題一檔、改狀態不搬家（topics/＋history/＋雙 backlog＋INDEX）
@@ -52,7 +52,7 @@ agent-relay-kit/
 │   ├── DELEGATION_TEMPLATES.md     ← 一次性派工模板（搜尋/實作/重構/研究/驗收；固定角色改用 agents/）＋跨 session 派工
 │   ├── NOTES_ARCHITECTURE.md       ← 外部筆記契約與不變式（制度對筆記的八項需求；具體結構由筆記 profile skill 回答）
 │   ├── SESSION_LOOP.md             ← 一個 session 的完整迴圈（/ko→工作中→收尾→milestone 收尾）＋筆記候選「觸發→目的地」對照表
-│   ├── JUDGMENT_RUBRICS.md         ← 升級/完成/該問/換路/品質底線 判準＋正反例
+│   ├── JUDGMENT_RUBRICS.md         ← 升級/完成/該問/換路/品質底線的判準
 │   ├── KNOWN_ISSUES.md             ← 工具層已知限制與踩坑（動 settings/hooks/symlink 前先看）
 │   ├── LOCAL_TOOLBOX.md            ← 本機 CLI 工具白名單、缺工具怎麼辦、改檔該用哪個工具
 │   └── MAINTENANCE_AND_LETTER.md   ← 制度維護分級＋給未來 session 的信
