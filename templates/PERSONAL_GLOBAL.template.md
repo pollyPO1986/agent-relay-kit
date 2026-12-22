@@ -29,7 +29,7 @@ setup:language=TODO
 
 | 情境 | 讀哪份 |
 | --- | --- |
-| 新 session 開工 | `/ko`（Kick-off：讀 HANDOFF、核銷、停下） |
+| 新 session 開工 | `/ko`（Kick-off：讀 HANDOFF、回報開工摘要、停下） |
 | 第一次接入專案、填筆記位置 | `/setup` |
 | code 改完要收尾／review | `~/.claude/agent-relay-rules/CODE_REVIEW.md`（＋該專案自己的 review checklist，若有） |
 | 驗證改動、寫驗收條件 | `~/.claude/agent-relay-rules/TESTING.md` |

@@ -21,7 +21,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 時間點 | hook 事件 | 它能拿到什麼 | 它做不到什麼 | 所以用來做 |
 | --- | --- | --- | --- | --- |
 | 壓縮剛完成 | `PostCompact`（matcher `manual`／`auto`） | stdin 有 `compact_summary`＝壓縮產生的摘要全文 | stdout **不進** context，無法提醒模型 | **寫檔**：摘要原樣寫進 HANDOFF 底部「⚙️ 自動快照」段，只留最新一份 |
-| 壓縮後新 context 開場 | `SessionStart`（matcher `compact`） | 可把一行純文字 stdout **注入**模型 context | 拿不到摘要內容 | **提醒**：「你剛被壓縮過，先 Read HANDOFF 並回報核銷再繼續」 |
+| 壓縮後新 context 開場 | `SessionStart`（matcher `compact`） | 可把一行純文字 stdout **注入**模型 context | 拿不到摘要內容 | **提醒**：「你剛被壓縮過，先 Read HANDOFF 並回報開工摘要再繼續」 |
 
 一支負責留底、一支負責叫醒，缺一邊都不完整。
 
@@ -33,7 +33,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | --- | --- | --- |
 | `handoff-locate.sh` | （被另兩支 source） | 三跳定位 HANDOFF：①`git worktree list` 第一行＝主 checkout → ②專案 root `CLAUDE.md` 的 `@~/.claude/personal/<專案名>.md` 取專案名 → ③個人層 `setup:notes_dir=` 行取筆記目錄 → `<notes_dir>/HANDOFF.md`。**任一跳失敗＝靜默 exit 0**，不報錯、不建檔。 |
 | `handoff-autosnapshot.sh` | `PostCompact` | 只替換 `<!-- handoff:auto:start -->`～`<!-- handoff:auto:end -->` 之間：第一行 `> 自動快照：<ISO 時間>・trigger=<manual\|auto>・session=<前 8 碼>`，空一行，接摘要全文。人工段一個位元不動；先寫暫存檔再 `mv` 原子覆蓋。 |
-| `handoff-remind.sh` | `SessionStart`（`compact`） | HANDOFF 存在就 stdout 一行：「⚙️ context 剛壓縮過。繼續前先用 Read 讀 <絕對路徑> 並回報核銷（人工段優先、自動快照段次之）」。 |
+| `handoff-remind.sh` | `SessionStart`（`compact`） | HANDOFF 存在就 stdout 一行：「⚙️ context 剛壓縮過。繼續前先用 Read 讀 <絕對路徑> 並回報開工摘要（人工段優先、自動快照段次之）」。 |
 
 「靜默退出」是刻意的：沒接筆記模組的專案、還沒跑 `/setup` 的機器、不論選哪個筆記 profile 都一樣零影響；順序顛倒（先合併 hooks 再 `/setup`）也不會壞。
 
@@ -47,7 +47,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 
 - **掛載**：`user-settings-fragment.json` 的 `hooks.PostCompact` 與 `hooks.SessionStart` 兩段（command＝`"$HOME/.claude/agent-relay-hooks/<腳本>"`；`~/.claude/agent-relay-hooks` 是 `bootstrap.sh` 佈署的 symlink、指向本目錄，所以 repo 放在哪台機器、哪個路徑都不用改 command。早期硬編本機絕對路徑，換一台機器就全數失效）。合併進 `~/.claude/settings.json` 後**開新 session 才生效**（`rules/KNOWN_ISSUES.md` §1）。
 - **不想要**：刪掉 `hooks.PostCompact` 整段，以及 `hooks.SessionStart` 裡 `matcher: "compact"` 那一組（`handoff-remind.sh`）即可；`SessionStart` 的 `startup|resume|clear` 那組是需求卡（§6）與密鑰掃描（§7），不要一起刪。HANDOFF 的自動快照段留空，其餘制度照常。
-- **驗收**：在該專案開一個拋棄式新 session，聊兩句後打 `/compact`，看 ①HANDOFF 底部出現 `> 自動快照：…trigger=manual` 加摘要 ②壓縮後模型第一句去讀 HANDOFF 並回報核銷。
+- **驗收**：在該專案開一個拋棄式新 session，聊兩句後打 `/compact`，看 ①HANDOFF 底部出現 `> 自動快照：…trigger=manual` 加摘要 ②壓縮後模型第一句去讀 HANDOFF 並回報開工摘要。
 - **離線測試配方**（不開 Claude）：複製 HANDOFF 到 scratchpad，`HANDOFF_TEST_MODE=1 HANDOFF_OVERRIDE=<複本> hooks/handoff-autosnapshot.sh`（兩個變數都要設，只設 `HANDOFF_OVERRIDE` 會被忽略），stdin 餵一行 JSON（`printf '%s' '{"session_id":"x","cwd":"<主 repo>","hook_event_name":"PostCompact","trigger":"manual","compact_summary":"測試"}'`，⚠️ 用 `%s` 不要讓 printf 轉義）。
 
 ## 6. 需求卡注入（`task-card-session.sh`＋`task-card.md`）

@@ -1,6 +1,6 @@
 # MAINTENANCE_AND_LETTER — 制度維護協議＋給未來 session 的信
 
-> **這份檔案是什麼**：①未來的（較弱）模型怎麼安全地更新本 repo 的制度檔；②立制度的 Fable 5 session
+> **這份檔案是什麼**：①之後的模型（Opus、Sonnet 或 Haiku）怎麼安全地更新本 repo 的制度檔；②立制度的 Fable 5 session
 > 留給未來 session 的三件事與退化預防。
 
 ## 一、維護協議
@@ -9,7 +9,7 @@
 
 | 級別 | 範圍 | 規則 |
 |---|---|---|
-| 🟢 可自行改 | 補正例/反例、追加踩坑條目（review-checklist 新項、project-facts 新事實）、修錯字、更新過時路徑（🔴 項管轄的路徑除外） | 改完在回覆裡明講「已更新 <檔> 因為 <事件>」；一次只為一個真實事件改一處 |
+| 🟢 可自行改 | 補例子（限寫作規則允許的兩種情況，見 agent-relay-kit `CLAUDE.md`「讀者是誰」）、追加踩坑條目（review-checklist 新項、project-facts 新事實）、修錯字、更新過時路徑（🔴 項管轄的路徑除外） | 改完在回覆裡明講「已更新 <檔> 因為 <事件>」；一次只為一個真實事件改一處 |
 | 🟡 先提案再改 | 改判準本身（JUDGMENT_RUBRICS 的門檻、MODEL_DISPATCH 的升降級規則、CODE_REVIEW 時機表）、刪除任何既有條目、重組檔案結構 | 給使用者 diff 級別的提案（改哪行、為什麼、風險），拍板後才動 |
 | 🔴 不碰 | `bootstrap.sh` 的 link 邏輯、全域個人層 `_global.md`（範本 `templates/PERSONAL_GLOBAL.template.md`）§0 路由表的路徑、settings 的 hooks/permissions 結構 | 這些是佈署管線，改壞會靜默失效；真要改＝使用者親自或明確逐字授權 |
 
@@ -21,7 +21,7 @@
 
 - 專案慣例違反／新慣例 → 該專案的 `review-checklist.md` 加一條（含「查法」；入專案版控）
 - 專案新事實（版本鎖、架構定案）→ 該專案的 `project-facts.md` 對應節；個人習慣類 → 跨專案的進全域個人層 `_global.md`、單一專案的進專案個人層 `PERSONAL.md`（改母本）
-- 跨專案的協作/判斷教訓 → `rules/` 對應檔加正反例
+- 跨專案的協作/判斷教訓 → `rules/` 對應檔加判準與理由（寫法見 agent-relay-kit `CLAUDE.md`「讀者是誰」）
 - Claude Code 工具本身的限制/踩坑（settings、hooks、worktree、symlink）→ `rules/KNOWN_ISSUES.md`
 - 尚不確定歸屬 → 先記該專案筆記（位置照該專案筆記 profile 第 1 欄），成熟再升格進制度檔
 - memory 只在需要「索引提醒」時加指標（指向上面寫的位置），不放內容
@@ -82,7 +82,7 @@ audit 前或日常想快篩時跑 `node tools/checkDocRefs.mjs --repo <主repo> 
 
 ### 6. 每月用量盤點
 
-**觸發機制**：`/ko` 每次都檢查 `~/.claude/state/token-usage.last`（內容是 `YYYY-MM`），不是本月就在核銷回報裡提醒一行；**只提醒、不代跑**，使用者說「跑用量盤點」才跑（或使用者隨時點名）。腳本跑完會自己寫入本月記號，當月不再提醒。記號存在每台電腦的家目錄、不進版控，所以每台電腦各自提醒一次。（只寫「每月第一個工作 session 跑」的舊寫法從來沒有觸發過：沒有機制去讀，模型也無從判斷是不是本月第一次。）
+**觸發機制**：`/ko` 每次都檢查 `~/.claude/state/token-usage.last`（內容是 `YYYY-MM`），不是本月就在開工摘要裡提醒一行；**只提醒、不代跑**，使用者說「跑用量盤點」才跑（或使用者隨時點名）。腳本跑完會自己寫入本月記號，當月不再提醒。記號存在每台電腦的家目錄、不進版控，所以每台電腦各自提醒一次。（只寫「每月第一個工作 session 跑」的舊寫法從來沒有觸發過：沒有機制去讀，模型也無從判斷是不是本月第一次。）
 
 跑法：`bash tools/token-usage.sh 4`（本 repo 根目錄；回看 4 完整週＋本週；在其他專案時路徑用 `"$(cd -P ~/.claude/agent-relay-hooks/.. && pwd)/tools/token-usage.sh"`），把「各週等值成本趨勢＋模型佔比＋成本/活躍日」摘要回報使用者。判讀基準：cache read 佔 token 量 9 成以上＝正常（快取健康）；單週等值成本超過近期常態 2 倍、或成本/活躍日持續走高＝點出可能原因（session 過長未換窗、subagent 未分層、特殊工作期），供使用者決定是否調整調度配置（`MODEL_DISPATCH.md`）。美元數字是 API 牌價等值、非訂閱實際扣量——只當趨勢錨，不當帳單。結果不強制落檔；使用者要留底時寫入該專案外部筆記。
 
