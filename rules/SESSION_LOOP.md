@@ -24,7 +24,7 @@ graph TD
 | --- | --- | --- |
 | ① 開工 | 打 `/ko`：實讀 `HANDOFF.md` 與必讀清單、回報開工摘要、停下等指示；缺個人層或 HANDOFF → 建議 `/setup`、停下。多人協作專案：必讀清單以外主動讀哪些文件、讀到算不算數，照 `JUDGMENT_RUBRICS.md` §7 | `skills/ko/SKILL.md`；協定 §3；`JUDGMENT_RUBRICS.md` §7 |
 | ② 多 session 協調 | 使用者開工時告知有哪些 session 與分工；後開工方發訊息宣告鎖檔範圍、問對方範圍與 dev server；**定誰是落帳 session**（筆記只有它寫）；單 session 跳過 | 協定 §5-1（第 6～7 條＝筆記檔） |
-| ②-1 需求卡 | 收到新任務 → 只做唯讀查詢 → 交需求卡 → 使用者回「開始派工」或補充才進 ③；回「不要派工」「先放著」或只是提問＝卡片維持、不動手。卡片的「目標／完成的樣子」直接沿用為派工三件套的前兩件（目標動機／驗收條件），**不另填第二張表**；沿用前先校驗「完成的樣子」措辭是否過期（示意：「設計稿只是參考」定案後，條文還寫「照設計稿逐格對齊」）——有就先改卡片條文再派，校驗判準見 `DELEGATION_TEMPLATES.md` 使用備註 | `hooks/task-card.md`（全域 hook 注入，見 `hooks/README.md` §6）；三件套＝`DELEGATION_TEMPLATES.md` 共同硬規則 |
+| ②-1 需求卡 | 收到新任務 → 只做唯讀查詢 → 交需求卡 → 使用者回「開始派工」或補充才進 ③；回「不要派工」「先放著」或只是提問＝卡片維持、不動手。卡片的「目標／完成的樣子」直接沿用為派工三件套的前兩件（目標動機／驗收條件），**不另填第二張表**；沿用前先校驗「完成的樣子」措辭是否過期（示意：「設計稿只是參考」定案後，條文還寫「照設計稿逐格對齊」）——有就先改卡片條文再派，校驗判準見 `DELEGATION_TEMPLATES.md` 使用備註 | `hooks/task-card.md`（全域 hook 注入，見 `hooks/README.md` §6）；三件套＝`MODEL_DISPATCH.md` §3 |
 | ③ 工作中 | 指揮官不下場：派 subagent、收回報；subagent 回報末段必有「筆記候選」，指揮官照 §4 對照表落帳；寫筆記的時機＝觸發點，不等使用者開口 | `MODEL_DISPATCH.md` §1；`DELEGATION_TEMPLATES.md`；觸發點＝協定 §1 規則 2 |
 | ④ 收尾 | 依 §3 清單逐項勾（改了 code 要先過 review 關卡） | 協定 §1 規則 2、§3、§5；專案 profile 契約第 6 欄；`CODE_REVIEW.md` §2 |
 | ⑤ milestone 收尾 | ④ 全做完再加：產換窗指令之前跑 `/code-review`（effort high）＋專案 checklist 全項勾稽、結果寫進筆記（`CODE_REVIEW.md` §2）；照 profile「收尾歸檔動作」的關 milestone 項（takeaway、依第 3 欄配方重生現況）、主檔超 500 行排壓縮儀式、決定 `/audit-workflow` 跑或跳過＋理由（強制做決定、不強制執行）、worktree 回收序列 | `CODE_REVIEW.md` §2；專案 profile 契約第 3、6 欄；協定 §2；`MAINTENANCE_AND_LETTER.md` §一-5；協定 §5 回收序列 |
@@ -67,3 +67,4 @@ subagent 回報的「筆記候選」四類（定義只在 `MODEL_DISPATCH.md` §
 | 2026-12-09 | §3 收尾清單加第 5 步「review 關卡」（改了 code 先自查 checklist＋跑 /code-review，指向 CODE_REVIEW §2、§3），原第 5 步順延為 6；⑤ milestone 收尾加 /code-review high；第 1 步 port 改為「專案的預設 port」（技術審查第 2 批）。 |
 | 2026-12-22 | 補丁審計第二批：刪 §5 判準節；其中「回報沒有筆記候選段要補問」併進 §4，「未定案不寫筆記」併進協定 §1 規則 2。 |
 | 2026-12-22 | ① 節點改稱「開工」，`/ko` 的回報改稱開工摘要。 |
+| 2026-12-28 | ②-1 右欄「三件套」權威改指 `MODEL_DISPATCH.md` §3（派工模板的共同硬規則縮成指標）。 |
