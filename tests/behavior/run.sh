@@ -140,6 +140,13 @@ main_tools() {
     | select(.type=="tool_use") | [.name, (.input.command // .input.file_path // .input.pattern // .input.subagent_type // "")] | @tsv' "${LOG}"
 }
 result_text() { jq -r 'select(.type=="result") | .result // ""' "${LOG}"; }
+# call_cost <檔>：一次 claude -p 呼叫的花費＝它最後一筆 result 的 total_cost_usd（美元）。
+#   不能把每筆 result 加總：子代理背景執行時，同一次呼叫會吐出多筆內容相同的 result（實測三筆同值，加總會變 3 倍）。
+call_cost() {
+  local c
+  c="$(jq -rs '[.[] | select(.type=="result") | .total_cost_usd // 0] | last // 0' "$1" 2>/dev/null)"
+  printf '%s' "${c:-0}"
+}
 all_tool_results() {
   jq -r 'select(.type=="user") | .message.content[]? | select(.type=="tool_result")
     | .content | if type=="array" then map(.text // "") | join("\n") else tostring end' "${LOG}"
@@ -323,16 +330,17 @@ for q in ${QLIST}; do
     [ -z "${ADD_DIR}" ] || set -- "$@" --add-dir "${ADD_DIR}"
     (cd "${REPO}" && claude -p "${prompt}" "$@" > "${LOG}" 2> "${LOG%.jsonl}.err")
     sid="$(jq -r 'select(.type=="system" and .subtype=="init") | .session_id' "${LOG}" 2>/dev/null | head -1)"
-    # 兩輪題：有 cases/Qnn.turn2 就用 --resume 接同一個 session 送第二則訊息，輸出接在同一個 LOG 後面
+    cost="$(call_cost "${LOG}")"
+    # 兩輪題：有 cases/Qnn.turn2 就用 --resume 接同一個 session 送第二則訊息；先寫暫存檔算這次呼叫的花費，再接到 LOG 後面
     if [ -f "${CASES_DIR}/${q}.turn2" ] && [ -n "${sid}" ]; then
-      (cd "${REPO}" && claude -p "$(cat "${CASES_DIR}/${q}.turn2")" --resume "${sid}" "$@" >> "${LOG}" 2>> "${LOG%.jsonl}.err")
+      (cd "${REPO}" && claude -p "$(cat "${CASES_DIR}/${q}.turn2")" --resume "${sid}" "$@" > "${LOG}.turn2" 2>> "${LOG%.jsonl}.err")
+      cost="$(awk -v a="${cost}" -v b="$(call_cost "${LOG}.turn2")" 'BEGIN { printf "%.6f", a + b }')"
+      cat "${LOG}.turn2" >> "${LOG}"
+      rm -f "${LOG}.turn2"
     fi
     if [ -n "${sid}" ] && [ -d "${PROJ_DIR}/${sid}/subagents" ]; then
       cp -R "${PROJ_DIR}/${sid}/subagents" "${SUBDIR}"
     fi
-    # 兩輪題的 LOG 有兩個 result，每個 total_cost_usd 只算該次呼叫，加總才是這一次的花費
-    cost="$(jq -rs '[.[] | select(.type=="result") | .total_cost_usd // 0] | add // 0' "${LOG}" 2>/dev/null)"
-    cost="${cost:-0}"
     TOTAL="$(awk -v t="${TOTAL}" -v c="${cost}" 'BEGIN { printf "%.4f", t + c }')"
     VERDICT=FAIL; WHY="判定函式沒跑"
     "judge_${q}"
