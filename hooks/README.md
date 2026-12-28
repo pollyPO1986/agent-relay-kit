@@ -1,6 +1,6 @@
-# hooks/ — HANDOFF 自動快照與壓縮後提醒（筆記模組的 hooks）＋需求卡注入＋開場機密掃描＋Bash 指令守門＋子代理硬規則注入＋跨 repo 改檔提醒
+# hooks/ — HANDOFF 自動快照與壓縮後提醒（筆記模組的 hooks）＋需求卡注入＋開場機密掃描＋Bash 指令守門＋子代理硬規則注入＋跨 repo 改檔詢問
 
-> **這份檔案是什麼**：`hooks/` 底下 HANDOFF 三支腳本的用途、設計緣由、為什麼是兩支、怎麼開關與驗收（§1–§5）；需求卡注入 hook 見 §6、開場機密掃描見 §7、Bash 指令守門見 §8、子代理硬規則注入見 §9、跨 repo 改檔提醒見 §10。
+> **這份檔案是什麼**：`hooks/` 底下 HANDOFF 三支腳本的用途、設計緣由、為什麼是兩支、怎麼開關與驗收（§1–§5）；需求卡注入 hook 見 §6、開場機密掃描見 §7、Bash 指令守門見 §8、子代理硬規則注入見 §9、跨 repo 改檔詢問見 §10。
 > **寫給誰**：日後想知道「這些 hook 在幹嘛、能不能拆」的人。
 > **權威分工**：HANDOFF 的格式與硬規則住 `rules/COLLABORATION_PROTOCOLS.md` §3；hook 的掛載設定住
 > `user-settings-fragment.json`（鏡像）與 `~/.claude/settings.json`（live）；本檔只講「為什麼這樣設計」。
@@ -145,18 +145,29 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 - **回歸測試**：`tests/run-hook-tests.sh` 的「子代理規則」案例（正常輸出、語言是 `TODO`、沒有個人層、死連結、其他語言代碼、規則檔不見）。改注入內容後，用 `tests/behavior/run.sh -q Q05,Q06,Q07,Q08` 前後各跑一輪比較。
 - **開關**：刪掉 `settings.json` 的 `hooks.SubagentStart` 段；改完開新 session 才生效。
 
-## 10. 跨 repo 改檔提醒（`cross-repo-edit.sh`）
+## 10. 跨 repo 改檔詢問（`cross-repo-edit.sh`）
 
 > 跟 §1–§9 無關，同住 `hooks/` 是因為「hook 腳本集中一處」。
 
-- **要解決的問題**：使用者叫本窗「補到另一個 repo」時，模型常直接改那個 repo 的檔，沒先問要派給那個 repo 的窗還是由本窗代做（`rules/DELEGATION_TEMPLATES.md` §6-1 的反例）。§6-1 寫成文字，模型在當下不一定想得到。
-- **做法**：掛 `PreToolUse`（matcher `Edit|Write|NotebookEdit`），目標檔屬於另一個 git repo 時，用 `hookSpecificOutput.additionalContext` 注入一句事實句：目標路徑、對方 repo 根目錄、§6-1 的做法摘要。**只提醒、不擋**：不回 `permissionDecision`，工具照一般權限流程走。使用者選了由本窗代做的跨 repo 改檔很常見，擋下或跳詢問會一直打斷。
-- **「另一個 git repo」的判法**：目標檔（是 symlink 先解開）最近一層存在的資料夾，跟 cwd，各自的 `git rev-parse --git-common-dir` 不同。用 common dir 比，同一個 repo 的 worktree 與主 checkout 算同一個。經 symlink 指到生效副本（例：`~/.claude/skills/<名>/`）也會提醒，因為那是另一份 clone。
-- **不提醒**：目標不在任何 git repo（暫存區、`~/.claude/` 底下的 memory、不進版控的筆記目錄）；cwd 不在 git repo；目標在本專案的筆記目錄（個人層 `setup:notes_dir`，用 `handoff-locate.sh` 定位，筆記目錄自己是 git repo 也不提醒）。
-- **限制：提醒在工具執行之後才被模型讀到**。官方文件：additionalContext「Claude reads the reminder on the next model request」（`code.claude.com/docs/en/hooks`「Add context for Claude」）；實測（`claude -p`、sonnet）模型是在 Write 完成後才看到這句。所以它擋不住第一次跨 repo 改檔，只讓模型在下一步停下來想「這該不該由我做」。要在改之前攔下，只能改用 `permissionDecision: "ask"`（每次都跳詢問），使用者選了不這樣做。
-- **故障放行**：jq 或 git 不在、stdin 空、欄位缺、git 失敗＝exit 0 無輸出。語法錯誤除外：PreToolUse 的 exit 2＝擋下這次改檔，改這支要跑 `tests/run-hook-tests.sh`（`rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」）。
-- **回歸測試**：`tests/run-hook-tests.sh` 的「跨 repo 提醒」案例（同 repo、還不存在的資料夾、worktree、非 git 路徑、cwd 不在 repo、筆記目錄是 git repo、別的 repo、symlink 指到別的 repo、stdin 空）。單案手動測：`printf '%s' '{"tool_name":"Edit","cwd":"<repo A>","tool_input":{"file_path":"<repo B 的檔>"}}' | hooks/cross-repo-edit.sh`。
-- **開關**：刪掉 `settings.json` `hooks.PreToolUse` 裡 matcher `Edit|Write|NotebookEdit` 那組；改完開新 session 才生效。
+- **要解決的問題**：使用者叫本窗「補到另一個 repo」時，模型常直接改那個 repo 的檔，沒先問要派給那個 repo 的窗還是由本窗代做（`rules/DELEGATION_TEMPLATES.md` §6-1 的反例）。§6-1 寫成文字，模型在當下不一定想得到；只注入提醒也擋不住，因為 `additionalContext` 要到下一次請求才被模型讀到（官方文件 `code.claude.com/docs/en/hooks`「Add context for Claude」），第一次跨 repo 改檔已經做完。
+- **做法：問一次就記住**。同一支腳本掛兩個事件（matcher 都是 `Edit|Write|NotebookEdit`），依 `hook_event_name` 分流：
+  - `PreToolUse`：目標檔屬於另一個 git repo、而且這個 session 還沒獲准改那個 repo → 回 `permissionDecision: "ask"`。`permissionDecisionReason` 顯示在使用者的詢問視窗上（目標路徑、對方 repo、本窗工作目錄、核准與拒絕各代表什麼）；`additionalContext` 給模型，指到 §6-1，並寫明被拒絕時不要換工具重試。已獲准 → 無輸出，照一般權限流程走。
+  - `PostToolUse`：只在改檔成功後觸發（官方文件的事件表：「After a tool call succeeds」；失敗另有 `PostToolUseFailure`）。同樣判定是跨 repo 時，把那個 repo 記進這個 session 的狀態檔。使用者拒絕＝工具沒執行＝不觸發＝不記。
+  - 放行只能由使用者在視窗上按，模型不能自己建放行記號。
+- **狀態檔**：`~/.claude/state/cross-repo-approved/<session_id>`，純文字，一行一個已獲准 repo 的 git common dir（`git rev-parse --path-format=absolute --git-common-dir`），所以同一個 repo 的 worktree 一起放行。`session_id` 只留英數、底線、連字號再當檔名。每次記錄時順手刪掉超過 7 天沒動的檔。要收回某個窗的放行，刪掉它的狀態檔即可。
+- **「另一個 git repo」的判法**：目標檔（是 symlink 先解開）最近一層存在的資料夾，跟 cwd，各自的 git common dir 不同。同一個 repo 的 worktree 與主 checkout 算同一個。cwd 不在任何 git repo（例：指揮窗開在放多個 repo 的上層資料夾）時，目標只要在某個 git repo 就算「另一個」，照樣詢問（使用者決定：不問的話，這種窗改哪個 repo 都不會被攔）。經 symlink 指到生效副本（例：`~/.claude/skills/<名>/`）也會詢問，因為那是另一份 clone。
+- **不詢問**：目標不在任何 git repo（暫存區、`~/.claude/` 底下的 memory、不進版控的筆記目錄）；目標在本專案的筆記目錄（個人層 `setup:notes_dir`，用 `handoff-locate.sh` 定位，筆記目錄自己是 git repo 也不詢問）。cwd 不在 git repo 時沒有「本專案」，筆記目錄若是 git repo 會被詢問一次。
+- **實測過的行為**（Claude Code 2.1.358，`claude -p`、haiku，探測 hook 記錄輸入）：
+  - `-p` 底下沒人能回答詢問：「接受編輯」與「略過權限」兩種模式都等同拒絕，檔案沒建立，模型讀到的是 `permissionDecisionReason`；拒絕時 `PostToolUse` 不觸發。所以行為評測不會卡住。
+  - 子代理改檔時兩個事件都會觸發，帶的 `session_id` 是**主對話的**，另有 `agent_id`、`agent_type`。子代理獲准也算同一個窗，主對話之後改同一個 repo 不再問。
+  - 互動視窗（Claude Code 2.1.358，使用者操作；目標 repo 用 `--add-dir` 加進來，所以跳出的詢問只可能來自 hook）：
+    - 「接受編輯」模式：跳詢問；拒絕後檔案沒建立；再試一次選 Yes 後建立，狀態檔多一行；同 session 改同 repo 的下一個檔不再問。
+    - 「略過權限」模式：照樣跳詢問。
+    - 詢問視窗：標題「Hook PreToolUse:Write requires confirmation for this edit:」，下面原樣顯示 `permissionDecisionReason`，尾端標 `[settings]`；選項只有 Yes／No，沒有「不再詢問」，所以核准不會另外寫入權限規則。
+- **限制**：Bash 寫檔（`echo >`、`cp`、`git -C` 等）不經過這支 hook，攔不到。同一個 session 核准過一次就一路放行到 session 結束（或 7 天後狀態檔被清掉）。
+- **故障放行**：jq 或 git 不在、stdin 空、欄位缺、git 失敗＝exit 0 無輸出。沒有 `session_id` 時照樣詢問，只是不記。語法錯誤除外：PreToolUse 的 exit 2＝擋下這次改檔，改這支要跑 `tests/run-hook-tests.sh`（`rules/KNOWN_ISSUES.md` §4「hook 腳本有語法錯誤」）。
+- **回歸測試**：`tests/run-hook-tests.sh` 的「跨 repo 詢問」案例（不詢問的六種情況、別的 repo 回 ask 與理由內容、cwd 不在 repo 也詢問、PostToolUse 記錄、同 session 同 repo 不再問、別的 session 或別的 repo 仍問、重複不重記、缺 `session_id`、`session_id` 有路徑字元、7 天清理、stdin 空）。單案手動測：`printf '%s' '{"hook_event_name":"PreToolUse","session_id":"s1","tool_name":"Edit","cwd":"<repo A>","tool_input":{"file_path":"<repo B 的檔>"}}' | hooks/cross-repo-edit.sh`。
+- **開關**：刪掉 `settings.json` 的 `hooks.PreToolUse` 與 `hooks.PostToolUse` 裡 matcher `Edit|Write|NotebookEdit` 那兩組；改完開新 session 才生效。只掛 `PreToolUse`、沒掛 `PostToolUse`＝每次跨 repo 改檔都問。
 
 ## 變更紀錄
 
@@ -181,3 +192,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-15 | §6 補「缺工具警告」：`task-card-session.sh` 開場缺 jq／perl 時印一行 ⚠️（其他 hook 缺工具會靜默失效），`/ko` 另有指令式檢查。§8 補「不算誤擋、已放行」：grep／rg 樣式裡的 `\|`、引號結束標記的 heredoc 內容（比對前拿掉；開頭行有 sh／bash／eval／source 時不拿）；已知誤擋改寫成「沒加引號的 heredoc」。緣起：事前驗屍 M1、L2。 |
 | 2026-12-22 | 新增 §10「跨 repo 改檔提醒」（`cross-repo-edit.sh`）：PreToolUse（Edit／Write／NotebookEdit），目標在另一個 git repo 時注入一句指到 `DELEGATION_TEMPLATES.md` §6-1 的事實句，只提醒不擋；實測提醒在工具執行後才被模型讀到。緣起：補丁審計裁定「三個失效補丁的處置：做」。 |
 | 2026-12-22 | 檔頭「寫給誰」刪掉「含較弱模型」，和寫作規則的讀者說法一致。 |
+| 2026-12-28 | §10 改成「跨 repo 改檔詢問」：`cross-repo-edit.sh` 從只注入提醒改成 PreToolUse 回 `ask`（改之前由使用者決定），加掛 PostToolUse 記下核准（狀態檔以 `session_id` 為檔名、一行一個 repo 的 git common dir），同 session 同 repo 不再問；cwd 不在 git repo 時也詢問。推翻 2026-12-22「只提醒、不擋」的選擇。緣起：使用者要「改之前攔下來」，從三個方案選了「問一次就記住」。 |
