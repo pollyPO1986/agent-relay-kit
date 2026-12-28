@@ -503,7 +503,7 @@ fi
 
 echo ""
 echo "完成。接下來（見 docs/SETUP.md）："
-echo "  0. 到專案目錄開 Claude Code 打 /setup（首次：填語言／筆記 profile／筆記位置；已設定過只回報現況）"
+echo "  0. 到專案目錄開 Claude Code 打 /setup（首次：填語言／筆記 profile／筆記位置；已設定過不重問，缺的筆記目錄或 HANDOFF 會補建）"
 echo "  1. 使用者層設定：把 ${REPO_DIR}/user-settings-fragment.json 的三項（permissions.ask、permissions.allow、hooks）合併進 ~/.claude/settings.json（內容見片段 _comment：permissions 攔截＋讀規則檔免詢問＋Bash 指令守門／HANDOFF／需求卡／密鑰掃描 hooks；hook 路徑已是 \$HOME/.claude/agent-relay-hooks/…，不用改）；上方印了合併指令就直接貼那一行"
 if [ "${ADOPT}" -eq 1 ]; then
   echo "  ⬆️ 收編的檔在 ${PROJ}/：到個人層母本 repo commit＋push；其他電腦 pull 後跑 ./bootstrap.sh ${PROJECT}（專案路徑不同就先加 deploy-target.<主機短名>）"
