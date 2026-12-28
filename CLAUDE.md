@@ -26,7 +26,7 @@
 ## 硬規則
 
 - **遵循 `rules/COLLABORATION_PROTOCOLS.md` 全部協定**（不自動 commit、結論先行、英文短語補中文…）。本檔不重複其內容——單一資料源，改協定改那裡。
-- **異動分級照 MAINTENANCE §一執行**：🔴 項（`bootstrap.sh` 佈署邏輯、全域個人層 `_global.md` §0 路由表、settings 的 hooks／permissions 結構）未經使用者當次明確授權不碰。
+- **異動分級照 MAINTENANCE §一執行**：🔴 項（`bootstrap.sh` 程式邏輯，只改註解或印出的文字不算、全域個人層 `_global.md` §0 路由表、settings 的 hooks／permissions 結構）未經使用者當次明確授權不碰。
 - **一個規則只住一個檔**：發現內容需要出現在兩處時，一處寫全文、另一處寫指標。雙源是這套制度的頭號敵人。
 - **worktree 看副本分不分開**：分開了（上方 `readlink` 指向別處）＝可以開 worktree，改 `hooks/` 一樣要三支測試全過才開 PR；沒分開＝不要在本 repo 開 worktree，例外與做法見 `KNOWN_ISSUES.md` §3「agent-relay-kit 本身不要開 git worktree」條與 §4「hook 腳本有語法錯誤」條。
 - **分支看大小分流**：🟢 單檔小修（錯字、追加一條踩坑、更新路徑）直接 commit 到 master；🟡 改判準、動到多個檔、或是一整批工作（例：公開化的一個批次），先在主 checkout 開 `feature/<主題>` 分支，做完開 PR 合回 master。拿不準就開分支。

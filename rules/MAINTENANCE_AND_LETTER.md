@@ -11,7 +11,7 @@
 |---|---|---|
 | 🟢 可自行改 | 補例子（限寫作規則允許的兩種情況，見 agent-relay-kit `CLAUDE.md`「讀者是誰」）、追加踩坑條目（review-checklist 新項、project-facts 新事實）、修錯字、更新過時路徑（🔴 項管轄的路徑除外） | 改完在回覆裡明講「已更新 <檔> 因為 <事件>」；一次只為一個真實事件改一處 |
 | 🟡 先提案再改 | 改判準本身（JUDGMENT_RUBRICS 的門檻、MODEL_DISPATCH 的升降級規則、CODE_REVIEW 時機表）、刪除任何既有條目、重組檔案結構 | 給使用者 diff 級別的提案（改哪行、為什麼、風險），拍板後才動 |
-| 🔴 不碰 | `bootstrap.sh` 的 link 邏輯、全域個人層 `_global.md`（範本 `templates/PERSONAL_GLOBAL.template.md`）§0 路由表的路徑、settings 的 hooks/permissions 結構 | 這些是佈署管線，改壞會靜默失效；真要改＝使用者親自或明確逐字授權 |
+| 🔴 不碰 | `bootstrap.sh` 的程式邏輯（佈署、連結、檢查與判斷；只改註解或印出的文字不算，照一般分級）、全域個人層 `_global.md`（範本 `templates/PERSONAL_GLOBAL.template.md`）§0 路由表的路徑、settings 的 hooks/permissions 結構 | 這些是佈署管線，改壞會靜默失效；真要改＝使用者親自或明確逐字授權 |
 
 ### 2. 踩坑教訓寫回哪
 

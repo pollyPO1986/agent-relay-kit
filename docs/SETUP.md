@@ -199,7 +199,7 @@ cd ~/projects/agent-relay-kit
 就是成功。這個腳本**可以重複執行**，不會弄壞東西；如果目標位置已有舊檔，會先備份成
 `.bak-<時間>` 再接上。備份留在原地：專案是 git repo 時，建議在專案的 `.gitignore` 加一行 `*.bak-*`，否則備份會出現在 `git status`（Claude Code 自動加的忽略規則只認 `.claude/settings.local.json` 原檔名）；`settings.local.json` 的備份可能含機密，確認內容後刪掉。備份沒被忽略時，腳本會印 ⚠️ 提醒。例外是 `~/.claude/skills/` 底下的兩種同名情況，都不會覆蓋，只印 ⚠️ 提醒：①已經有指向別處、而且目標還在的連結（例：別的 skill 庫佈署的同名 skill；指向另一份本 repo clone 的不算，會直接改指，見上方「維護者：生效副本與開發副本分開」）；要改用本 repo 的版本，確認那份不再需要後 `rm` 掉該連結再重跑 ②是真資料夾（你自己放的 skill）；不備份的原因是備份會留在 `skills/` 裡，被 Claude Code 當成另一支 skill 載入；要改用本 repo 的版本，把它移到 `~/.claude/skills/` 以外的地方再重跑。
 
-跑完後到專案目錄開一個 Claude Code session 打 **`/setup`**：它會確認全域層已填語言、專案層已有筆記路徑（個人層母本已填好的話，`/setup` 只會回報現況、不重問）。
+跑完後到專案目錄開一個 Claude Code session 打 **`/setup`**：它會確認全域層已填語言、專案層已有筆記路徑（個人層母本已填好的話，`/setup` 不重問；這台機器還沒有筆記目錄或 `HANDOFF.md` 時，照設定補建後回報現況）。
 
 ### 第 4 步：合併使用者層設定
 
@@ -258,7 +258,7 @@ permissions.allow、permissions.ask、hooks 三項合併進 ~/.claude/settings.j
 >
 > - **`bootstrap.sh`＝接水管**——把制度檔 symlink 到 Claude
 >   Code 讀取的定位；在終端機跑，接好就一直通。
-> - **`/setup`＝填表**——每台機器一次（語言）＋每個專案一次（筆記 profile、筆記位置、進不進版控）；寫進兩層個人層、建 `HANDOFF.md` 與 profile 骨架。已填過再打只回報現況。在對話裡打。
+> - **`/setup`＝填表**——每台機器一次（語言）＋每個專案一次（筆記 profile、筆記位置、進不進版控）；寫進兩層個人層、建 `HANDOFF.md` 與 profile 骨架。已填過再打不重問，缺的筆記目錄或 `HANDOFF.md` 照設定補建後回報現況。在對話裡打。
 > - **`/ko`＝開工儀式**（KO＝**K**ick-**o**ff，啟動／開工；前身叫 `/orient`）——每次開新 session 時，讓模型真的讀完 `HANDOFF.md` 與它指名的檔再開工；不問問題、缺檔即停。在對話裡打。
 > - **`/audit-workflow`＝定期健檢**——隔一陣子讓模型把制度檔跟現實對帳、抓出過期資訊；在對話裡打。
 

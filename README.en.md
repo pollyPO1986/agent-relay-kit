@@ -10,6 +10,12 @@ English | [繁體中文](README.md)
 
 This file is a translation of [README.md](README.md); if the two differ, the Traditional Chinese version is correct. Only this README is in English: the rules, skills, and docs it links to are written in Traditional Chinese.
 
+## Screenshot
+
+![Kick-off summary in a terminal: a three-row table with the current state, the next step, and things to watch out for](docs/ko-checkin.png)
+
+After you type `/ko` in a new session, the model reads the handoff file and every file it names, then reports this kick-off summary (current state, next step, things to watch out for) before it starts, so you can see which job it picked up. Blank areas are content that was masked out.
+
 ## Features
 
 The three things at the core of this system:

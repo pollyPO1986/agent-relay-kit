@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 接入專案的問答入口（Setup）——第一次在這台機器用時問回覆語言（寫全域個人層 _global.md），每個專案第一次用時問筆記 profile（從 ~/.claude/skills/notes-* 列選）、筆記位置、進不進版控（寫專案個人層），然後建 HANDOFF.md，再照所選 profile 的骨架範本建其餘檔。舊設定 setup:mode= 會提議轉成 profile。已設定過再打只回報現況、不重問。使用者跑完 bootstrap.sh 後、或在新專案第一次開 session 時打 /setup。
+description: 接入專案的問答入口（Setup）——第一次在這台機器用時問回覆語言（寫全域個人層 _global.md），每個專案第一次用時問筆記 profile（從 ~/.claude/skills/notes-* 列選）、筆記位置、進不進版控（寫專案個人層），然後建 HANDOFF.md，再照所選 profile 的骨架範本建其餘檔。舊設定 setup:mode= 會提議轉成 profile。已設定過再打不重問：筆記目錄或 HANDOFF.md 不存在就照設定補建，再回報現況。使用者跑完 bootstrap.sh 後、或在新專案第一次開 session 時打 /setup。
 ---
 
 # /setup — 接入專案（Setup，問答＋寫個人層＋建筆記骨架）
@@ -46,8 +46,13 @@ Read `~/.claude/personal/<專案名>.md`：
   - **選了別的 profile（選項②，例 lite 改選 notes-topics）**→再問一題：「要不要照 `<新 profile>` 的骨架範本補建缺少的檔？已存在的檔不覆蓋、不搬動、不改內容」（①補建（Recommended）②先不建，第 4 步回報標「骨架未建」）。
     - 選補建→照第 3 步第 4 點建檔，逐檔先 `ls` 判斷，**已存在就略過並記下檔名**。`HANDOFF.md` 一律不動：它的戳記與「待辦」段如果跟新 profile 不合，只在第 4 步回報裡列出差異（例：「HANDOFF 仍有待辦段，notes-topics 的待辦住 PRODUCT_BACKLOG，請手動搬」），不代搬。
     - 補建只是建空骨架，**不是遷移**：舊筆記內容要不要搬進新結構，是另一件事，要使用者拍板。
-- `setup:notes_dir` 已是絕對路徑且 `setup:notes_profile` 已填→跳到第 4 步（現況回報）。
-- `setup:notes_dir` 已是絕對路徑、但 `setup:notes_profile` 缺或是 `TODO`→只問下方第 1 題，寫入那一行；所選 profile 的骨架不只 HANDOFF 時，接著問上面「舊設定相容」的補建題（規則相同：已存在不覆蓋、HANDOFF 不動），然後跳到第 4 步。
+- `setup:notes_dir` 已是絕對路徑且 `setup:notes_profile` 已填→先做下方「設定已填時補建」，再到第 4 步（現況回報）。
+- `setup:notes_dir` 已是絕對路徑、但 `setup:notes_profile` 缺或是 `TODO`→只問下方第 1 題，寫入那一行；所選 profile 的骨架不只 HANDOFF 時，接著問上面「舊設定相容」的補建題（規則相同：已存在不覆蓋、HANDOFF 不動）；然後做下方「設定已填時補建」，再到第 4 步。
+- **設定已填時補建**：設定行已填，不代表這台機器上真的有筆記（換新電腦、筆記目錄被搬走或刪掉）。所以不問題目，照已填的設定逐項檢查，缺的補、在的不動：
+  1. 筆記目錄不存在→照第 3 步第 2 點建（`setup:notes_vcs=yes` 才 `git init`；位置落在別的 repo 工作樹內照樣先告知）。
+  2. `<notes_dir>/HANDOFF.md` 不存在→照第 3 步第 3 點建骨架。已存在就不動。
+  3. 所選 profile 的骨架不只 HANDOFF 時，缺的檔照第 3 步第 4 點補建，已存在的略過；骨架裡要使用者拍板的題照該 profile 的步驟問。
+  4. 第 4 步回報的 `HANDOFF.md`、profile 骨架兩行寫明這次補建了什麼。都在＝寫「已存在略過」。
 - 否則問三題（一次問完）：
   1. **筆記 profile**：Bash `ls -d ~/.claude/skills/notes-*/` 列出所有 profile，逐支 Read `SKILL.md` frontmatter 的 `description`，用它當選項說明。
      - `notes-lite` 標 Recommended，排第一。
