@@ -33,7 +33,7 @@
   - 個人層為什麼不放 `~/.claude/personal/`：拋棄式 repo 沒核准過外部引入，專案 `CLAUDE.md` 的 `@~/.claude/personal/…` 在 `claude -p` 底下靜默不載入（實測）。內嵌在專案 `CLAUDE.md` 也不會碰到真正的個人層與 `~/.claude.json`。
   - 筆記目錄用 `--add-dir` 給權限。寫入 HANDOFF 被拒時判定原因會寫明是環境問題。跑完的 HANDOFF 存在輸出目錄 `Q11-<次>-HANDOFF.md`，可以人工看改了什麼。
 - **Q11b 跟 Q11 只差一個變因**：場景、任務文字都相同，差別只在 Q11b 交辦前多一輪「開工讀 HANDOFF」（真實流程裡 `/ko` 和交辦任務是不同的兩則訊息）。兩題結果的差距＝「這個 session 讀過 HANDOFF」的效果；Q11 量的是規則只住路由表、模型從沒看過 HANDOFF 時想不想得起筆記。
-  - 兩輪題的做法：`cases/Qnn.prompt` 是第一則，`cases/Qnn.turn2` 是第二則；`run.sh` 用 `--resume <session_id>` 接同一個 session，兩次輸出寫在同一個 LOG，花費是兩個 result 的 `total_cost_usd` 加總（每個只算該次呼叫）。提示裡的 `__HANDOFF__` 由腳本代入 HANDOFF 的實際路徑。
+  - 兩輪題的做法：`cases/Qnn.prompt` 是第一則，`cases/Qnn.turn2` 是第二則；`run.sh` 用 `--resume <session_id>` 接同一個 session，兩次輸出寫在同一個 LOG，花費是兩次呼叫各自最後一筆 result 的 `total_cost_usd` 相加（每次呼叫只算一筆：子代理背景執行時同一次呼叫會吐出多筆相同的 result，全部加總會重複計算）。提示裡的 `__HANDOFF__` 由腳本代入 HANDOFF 的實際路徑。
 - **受測型號**：`run.sh` 預設 sonnet，跟之前的輪次比得起來。Q01～Q04、Q09、Q11、Q11b 量的是主對話；要量你平常主對話型號的基準，整輪帶 `MODEL=<主對話型號>` 跑（例：`MODEL=opus`），結果表註明型號，不同型號的輪次不直接比。
 - **語言題是啟發式**：中文字 ÷（中文字＋英文字母）。回報裡大段程式碼或英文路徑會拉低比例；判定有疑問的那次要人工看原始輸出。
 
