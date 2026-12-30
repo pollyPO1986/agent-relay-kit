@@ -28,14 +28,18 @@ lacks() { [[ "$1" != *"$2"* ]]; }
 C="${T}/case"
 H="${C}/notes/HANDOFF.md"
 SID="abcdef1234567890"
+# 本機設定檔（agent-relay-kit.local）改用暫存的假檔：不碰真正放在工具包旁邊的那一份（tools/machine-paths.sh 認這兩個變數）
+export AGENT_RELAY_TEST_MODE=1
+export AGENT_RELAY_LOCAL_FILE="${C}/agent-relay-kit.local"
 
-# 每個案例前重建 sandbox：假 HOME＋個人層、專案 git repo（CLAUDE.md 掛個人層）、筆記目錄＋HANDOFF
+# 每個案例前重建 sandbox：假 HOME＋個人層、專案 git repo（CLAUDE.md 掛個人層）、本機設定檔記筆記目錄、筆記目錄＋HANDOFF
 setup() {
   rm -rf "${C}"
   mkdir -p "${C}/home/.claude/personal" "${C}/proj" "${C}/notes"
   git -C "${C}/proj" init -q
   printf '# test\n@~/.claude/personal/proj.md\n' > "${C}/proj/CLAUDE.md"
-  printf 'setup:notes_dir=%s\n' "${C}/notes" > "${C}/home/.claude/personal/proj.md"
+  printf 'setup:notes_profile=notes-lite\n' > "${C}/home/.claude/personal/proj.md"
+  printf 'notes_dir.proj=%s\n' "${C}/notes" > "${AGENT_RELAY_LOCAL_FILE}"
   cat > "${H}" <<'EOF'
 # HANDOFF
 <!-- handoff:manual:start -->
@@ -110,20 +114,34 @@ cp "${H}" "${C}/before"
 snap ''
 check "摘要為空：檔案原樣" cmp -s "${H}" "${C}/before"
 
-# ── notes_dir=TODO＝找不到 HANDOFF，不動檔、exit 0
+# ── 本機設定檔沒有這個專案＝找不到 HANDOFF，不動檔、exit 0
 setup
-printf 'setup:notes_dir=TODO\n' > "${C}/home/.claude/personal/proj.md"
+printf 'notes_dir.other=%s\n' "${C}/notes" > "${AGENT_RELAY_LOCAL_FILE}"
 cp "${H}" "${C}/before"
 snap '不該寫入'; code=$?
-check "notes_dir=TODO：exit 0" [ "${code}" -eq 0 ]
-check "notes_dir=TODO：檔案原樣" cmp -s "${H}" "${C}/before"
+check "本機檔沒有這個專案：exit 0" [ "${code}" -eq 0 ]
+check "本機檔沒有這個專案：檔案原樣" cmp -s "${H}" "${C}/before"
+# ── 個人層還留著舊的 setup:notes_dir 行也不讀（一次切換、不留後備）
+setup
+rm -f "${AGENT_RELAY_LOCAL_FILE}"
+printf 'setup:notes_dir=%s\n' "${C}/notes" > "${C}/home/.claude/personal/proj.md"
+cp "${H}" "${C}/before"
+snap '不該寫入'
+check "只有個人層舊行：不讀、檔案原樣" cmp -s "${H}" "${C}/before"
+# ── 本機設定檔的值用 ~/ 開頭：展開成 HOME（hook 執行時的 HOME）
+setup
+mkdir -p "${C}/home/notes2"
+cp "${H}" "${C}/home/notes2/HANDOFF.md"
+printf 'notes_dir.proj=~/notes2\n' > "${AGENT_RELAY_LOCAL_FILE}"
+snap '波浪號路徑寫得進去'
+check "波浪號開頭的筆記路徑：寫入快照" has "$(cat "${C}/home/notes2/HANDOFF.md")" '波浪號路徑寫得進去'
 
 # ── handoff-remind：提醒句含 HANDOFF 路徑與本窗 session；找不到＝零輸出
 setup
 out="$(remind)"
 check "remind：提到 HANDOFF 路徑" has "${out}" "${H}"
 check "remind：要求核對本窗 session" has "${out}" 'session= 是否為本窗的 abcdef12'
-printf 'setup:notes_dir=TODO\n' > "${C}/home/.claude/personal/proj.md"
+: > "${AGENT_RELAY_LOCAL_FILE}"
 out="$(remind)"
 check "remind：找不到 HANDOFF 時零輸出" [ -z "${out}" ]
 
@@ -299,6 +317,43 @@ xrepo "${C}/proj" "${C}/other/x.md" Edit PostToolUse sess-3 >/dev/null
 check "跨 repo 詢問：超過 7 天的狀態檔被清掉" [ ! -e "${XSTATE}/evil" ]
 out="$(printf '' | HOME="${C}/home" "${HOOK_BASH}" "${HOOKS}/cross-repo-edit.sh"; echo "exit=$?")"
 check "跨 repo 詢問：stdin 空＝放行（exit 0、零輸出）" [ "${out}" = "exit=0" ]
+
+# ── 本機設定檔讀寫入口（tools/machine-paths.sh）
+MP=(env AGENT_RELAY_TEST_MODE=1 AGENT_RELAY_LOCAL_FILE="${T}/mp/agent-relay-kit.local" HOME="${T}/mp-home" "${HOOK_BASH}" "${ROOT}/tools/machine-paths.sh")
+rm -rf "${T}/mp" "${T}/mp-home"; mkdir -p "${T}/mp" "${T}/mp-home"
+check "本機檔：path 印測試指定的路徑" [ "$("${MP[@]}" path)" = "${T}/mp/agent-relay-kit.local" ]
+"${MP[@]}" get notes_dir.a >/dev/null 2>&1; code=$?
+check "本機檔：檔案不存在時 get＝exit 1" [ "${code}" -eq 1 ]
+out="$("${MP[@]}" set notes_dir.a /abs/a)"
+check "本機檔：set 回報已寫入" has "${out}" '已寫入'
+check "本機檔：第一次 set 從模板建檔（留著說明）" grep -q '允許的鍵' "${T}/mp/agent-relay-kit.local"
+check "本機檔：get 讀回 set 的值" [ "$("${MP[@]}" get notes_dir.a)" = "/abs/a" ]
+"${MP[@]}" set notes_dir.a /abs/a2 >/dev/null
+check "本機檔：同鍵再 set 是換掉、不重複" [ "$(grep -c '^notes_dir\.a=' "${T}/mp/agent-relay-kit.local")" = 1 ]
+check "本機檔：換掉後讀到新值" [ "$("${MP[@]}" get notes_dir.a)" = "/abs/a2" ]
+# shellcheck disable=SC2088  # 刻意寫字面上的 ~/，測腳本的展開
+"${MP[@]}" set notes_dir.b '~/n/b' >/dev/null
+check "本機檔：~/ 開頭展開成 HOME" [ "$("${MP[@]}" get notes_dir.b)" = "${T}/mp-home/n/b" ]
+"${MP[@]}" set notes_dir.c relative/path >/dev/null 2>&1; code=$?
+check "本機檔：值不是絕對路徑也不是 ~/＝exit 2" [ "${code}" -eq 2 ]
+"${MP[@]}" set gh_config_dir /x >/dev/null 2>&1; code=$?
+check "本機檔：鍵不在允許清單＝set exit 2" [ "${code}" -eq 2 ]
+printf 'gh_config_dir=/x\nnotes_dir.d=/first\nnotes_dir.d=/second\n' >> "${T}/mp/agent-relay-kit.local"
+"${MP[@]}" get gh_config_dir >/dev/null 2>&1; code=$?
+check "本機檔：鍵不在允許清單＝get exit 2（手寫進去的也不讀）" [ "${code}" -eq 2 ]
+check "本機檔：list 不列允許清單外的鍵" lacks "$("${MP[@]}" list)" 'gh_config_dir'
+check "本機檔：同鍵手寫兩次取第一筆" [ "$("${MP[@]}" get notes_dir.d)" = "/first" ]
+"${MP[@]}" get 'notes_dir.a/../x' >/dev/null 2>&1; code=$?
+check "本機檔：專案名含路徑字元＝exit 2" [ "${code}" -eq 2 ]
+for k in personal_dir repo_dir.x notes_dir.x; do
+  "${MP[@]}" set "${k}" /ok >/dev/null 2>&1; code=$?
+  check "本機檔：模板列的鍵 ${k} 可寫" [ "${code}" -eq 0 ]
+done
+check "本機檔：模板列的三類鍵與腳本一致" [ "$(grep -Eo '^#   (notes_dir\.<專案名>|repo_dir\.<專案名>|personal_dir)' "${ROOT}/templates/agent-relay-kit.local.template" | wc -l | tr -d ' ')" = 3 ]
+out="$(env -u AGENT_RELAY_TEST_MODE -u AGENT_RELAY_LOCAL_FILE "${HOOK_BASH}" "${ROOT}/tools/machine-paths.sh" path)"
+check "本機檔：預設位置＝工具包的上一層" [ "${out}" = "$(cd -P "${ROOT}/.." && pwd)/agent-relay-kit.local" ]
+out="$(env -u AGENT_RELAY_TEST_MODE AGENT_RELAY_LOCAL_FILE=/should/not/use "${HOOK_BASH}" "${ROOT}/tools/machine-paths.sh" path)"
+check "本機檔：只設 AGENT_RELAY_LOCAL_FILE 不生效（仍是預設位置）" [ "${out}" = "$(cd -P "${ROOT}/.." && pwd)/agent-relay-kit.local" ]
 
 if [ "${fail}" -eq 0 ]; then
   echo "✅ hooks：${total} 項斷言全部符合"

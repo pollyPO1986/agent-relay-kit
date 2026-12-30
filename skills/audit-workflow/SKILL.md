@@ -43,7 +43,7 @@ description: 三層文件保鮮掃描（freshness audit）——對個人工作�
 
 ### 1. 定錨：找各層上次掃描日
 
-先 Read 個人層 `~/.claude/personal/<專案名>.md` 的 `setup:notes_dir`（筆記位置）與 `setup:notes_profile`（筆記 profile）兩行，再 Read 該 `notes-<名>` skill 的「契約」表；缺任一行＝回報缺項「個人層未設定筆記路徑或 profile」、建議打 `/setup`，`notes` 層停掃（其他層照跑）。
+先取筆記位置：跑 `bash <本 skill 目錄>/../../tools/machine-paths.sh get notes_dir.<專案名>`（`<本 skill 目錄>`＝載入本 skill 時給的 base directory；本機設定檔的說明見工具包 `templates/agent-relay-kit.local.template`）；再 Read 個人層 `~/.claude/personal/<專案名>.md` 的 `setup:notes_profile`（筆記 profile），然後 Read 該 `notes-<名>` skill 的「契約」表。筆記位置沒有輸出或 profile 缺＝回報缺項「本機設定檔沒有筆記路徑，或個人層沒有 profile」、建議打 `/setup`，`notes` 層停掃（其他層照跑）。
 接著 Read profile 契約第 2 欄的狀態權威檔（例：notes-topics＝`PRODUCT_BACKLOG_TODO.md`）檔尾變更紀錄表，找最近的「保鮮掃描」列（列內標 scope）——**各層以「上次涵蓋該層」的那筆日期為起點**（上次只掃 workflow，則 notes/docs 要往前找更早的錨或全量）。找不到＝該層首次、全量掃描。狀態權威檔沒有變更紀錄表（例：notes-lite 的狀態權威檔是 `HANDOFF.md`「待辦」段）或個人層沒有筆記設定＝沒有錨，每一層都全量掃描。
 
 ### 2. 建事實清單（fact sheet）

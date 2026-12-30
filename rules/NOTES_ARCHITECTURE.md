@@ -35,7 +35,9 @@
   放 repo 外的理由：筆記是 untracked 檔，放在 repo 內時 `git worktree add` 出來的工作目錄看不到它，專案的 lint／prettier／文件檢查工具也可能把它當原始碼掃。
 - **預設不進版控。** 位置與版控兩項**都由使用者決定**（`/setup` 必問，問法見 `skills/setup/SKILL.md` 第 2 步），不得替使用者決定。
 - **筆記放在專案 repo 內又不進版控時**：用專案的 `.git/info/exclude` 排除，**不要改 `.gitignore`**——`.gitignore` 會入版控，把個人筆記痕跡帶進團隊 repo。要進版控，就讓筆記目錄自己 `git init` 成獨立 repo，不掛進專案 repo。
-- **路徑的唯一真相來源＝個人層 `~/.claude/personal/<專案名>.md` 的 `setup:notes_dir` 行**（絕對路徑；`setup:notes_vcs` 記是否進版控、`setup:notes_profile` 記用哪個 profile；由 `/setup` 填；有個人層母本目錄的話，改母本 `<專案>/PERSONAL.md`）；`/ko` 從那裡讀路徑。其他檔只放指標，不重複寫路徑。
+- **路徑的唯一真相來源＝本機設定檔 `agent-relay-kit.local` 的 `notes_dir.<專案名>`**（每台電腦各一份，放在工具包資料夾旁邊、不進版控；位置、格式、允許的鍵見 `templates/agent-relay-kit.local.template`；讀寫一律經過 `tools/machine-paths.sh`；由 `/setup` 填）。`/ko`、`/audit-workflow` 與 HANDOFF 相關 hook 都從那裡讀路徑。其他檔只放指標，不重複寫路徑。
+  - 為什麼不放個人層：個人層常在多台電腦間共用（同一個 repo），各台的使用者名稱與目錄結構不同，寫進去的路徑在另一台會指到不存在的地方。
+  - 兩台相同的設定仍住個人層：`setup:notes_vcs` 記是否進版控、`setup:notes_profile` 記用哪個 profile（有個人層母本目錄的話，改母本 `<專案>/PERSONAL.md`）。個人層舊版留下的 `setup:notes_dir` 行已不讀。
 - **個人層檔案本身不跟筆記目錄走，固定住 `~/.claude/personal/`**：專案 repo 的 `CLAUDE.md` 末行 `@~/.claude/personal/<專案名>.md` 入團隊版控、同事也拿到；如果個人層跟著各人自選的筆記位置走，那一行就得寫每個人不同的絕對路徑並 commit 進團隊 repo。所以位置固定，`/setup` 不問。
 
 ### 2-2 profile 的寫法
@@ -101,3 +103,4 @@
 | 2026-11-30 | 保鮮掃描修正：§2-3 改契約的分級由 🔴 改 🟡（MAINTENANCE §一-1 的 🔴 只收佈署管線）；§2-4 刪掉不隨核心發佈的作者私人 profile 那一列。 |
 | 2026-12-07 | 公開化去識別（第 3 批）：正文殘留的作者專案事件、內部名稱與重構用語改成通用說法或標示意（事件教訓不變）；公開前一次性例外：變更紀錄舊列裡的專案名稱與重構用語一併改泛稱（上線後恢復「歷史不回寫」）。 |
 | 2026-12-09 | 變更紀錄舊列裡的私人 profile 名與內部批次代號改泛稱（公開前一次性例外）。 |
+| 2026-12-30 | §2-1 路徑的唯一真相來源改成本機設定檔 `agent-relay-kit.local`（每台電腦各一份、放工具包旁邊、不進版控，經 `tools/machine-paths.sh` 讀寫）；個人層只留兩台相同的 `setup:notes_profile`／`setup:notes_vcs`，舊的 `setup:notes_dir` 行不再讀。緣起：個人層在多台電腦共用，寫進去的絕對路徑在另一台不存在。 |

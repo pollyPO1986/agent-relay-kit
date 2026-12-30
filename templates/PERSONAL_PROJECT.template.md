@@ -11,7 +11,7 @@
 ```text
 # 機器可讀設定（/setup 寫、/ko 讀；不要放進 HTML 註解——import 進 context 時註解會被剝掉）
 setup:notes_profile=TODO
-setup:notes_dir=TODO
+# 筆記目錄的路徑不寫這裡：每台電腦不同，住工具包旁邊的本機設定檔 agent-relay-kit.local（/setup 寫）
 setup:notes_vcs=no
 ```
 
@@ -90,7 +90,7 @@ setup:notes_vcs=no
 
 ## 5. 📌 個人專案事實
 
-- **外部筆記**：`<由 /setup 填：絕對路徑>`（進版控：否）。筆記 profile 見檔頂 `setup:notes_profile`。`/ko` 從這裡找 `HANDOFF.md`。
+- **外部筆記**：路徑見這台電腦的本機設定檔 `agent-relay-kit.local`（`notes_dir.<專案名>`，由 /setup 填；每台不同，不寫在這裡）（進版控：否）。筆記 profile 見檔頂 `setup:notes_profile`。`/ko` 從本機設定檔找 `HANDOFF.md`。
 - **ko 例行檢查**：（session 開場固定要做的事，例如 `git fetch origin main` 對時；沒有就留空）
 
 ## 6. 🔗 本機佈署架構

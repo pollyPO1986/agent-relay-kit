@@ -44,7 +44,13 @@ if [ -z "$v" ]; then echo "UNKNOWN"; elif [ "$v" = "$l" ]; then echo SAME; else 
 ### 2. 定位 HANDOFF.md（三跳，任一跳失敗＝停）
 
 1. **專案名**：讀專案 root `CLAUDE.md` 末行的 `@~/.claude/personal/<專案名>.md`，取 `<專案名>`。沒有這行→缺項「專案 CLAUDE.md 未掛個人層」。
-2. **筆記目錄**：Read `~/.claude/personal/<專案名>.md`，找 `setup:notes_dir=...` 行（檔頂「機器可讀設定」區塊）取絕對路徑。檔不存在或值是 `TODO`→缺項「個人層未設定筆記路徑」。
+2. **筆記目錄**：問本機設定檔（每台電腦各一份、放在工具包旁邊、不進版控；說明見工具包 `templates/agent-relay-kit.local.template`），照抄執行，`<本 skill 目錄>` 換成載入本 skill 時給的 base directory：
+
+   ```bash
+   bash <本 skill 目錄>/../../tools/machine-paths.sh get notes_dir.<專案名>
+   ```
+
+   印出的一行就是筆記目錄（絕對路徑）。沒有輸出（exit 1）→缺項「本機設定檔沒有這個專案的筆記路徑」，建議打 `/setup`。個人層裡舊的 `setup:notes_dir` 行已不使用，不要拿它代替。
 3. **HANDOFF**：`<notes_dir>/HANDOFF.md`。不存在→缺項「HANDOFF.md 不存在」。
 
 硬規則：**不猜路徑、不翻目錄找替代檔、不自己建 HANDOFF**（猜錯會讀到舊筆記或別的專案的筆記，比沒讀更糟）。有任何缺項→跳到步驟 4 的「缺項版」回報，然後停下。
@@ -104,7 +110,7 @@ if [ -z "$v" ]; then echo "UNKNOWN"; elif [ "$v" = "$l" ]; then echo SAME; else 
 ## 開工摘要（未完成）
 
 - 語言：<照哪一層的設定回覆；全域個人層不在 context 就寫出來>
-- ❌ 缺項：<專案 CLAUDE.md 未掛個人層／個人層未設定筆記路徑／HANDOFF.md 不存在>（附你實際查的路徑）
+- ❌ 缺項：<專案 CLAUDE.md 未掛個人層／本機設定檔沒有這個專案的筆記路徑／HANDOFF.md 不存在>（附你實際查的路徑）
 - 建議：打 `/setup` 完成接入；或告訴我正確路徑。
 - 📊 用量盤點提醒〔步驟 1-1 是 PENDING 才寫，格式同上〕
 - 🔄 改版提醒〔步驟 1-2 是 CHANGED 才寫，格式同上〕
