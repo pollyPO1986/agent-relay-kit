@@ -24,7 +24,7 @@
 - 更新後 terminal 輸出一行明確訊息：「📝 已更新筆記 → <簡述>」。
 - 實作收尾固定句型：「✏️ 已修改 N 個檔案（清單），請 review 後告訴我何時 commit」。
 - 通知：走 Claude Code 內建自動偵測、不硬指定通知管道（細節見 `KNOWN_ISSUES.md` §2）。通知只補「使用者不在螢幕前」的缺口，**筆記更新本身仍是模型的責任**。
-- 筆記放哪：個人層 `~/.claude/personal/<專案名>.md` 的 `setup:notes_dir` 行（由 `/setup` 填）；筆記架構＝`rules/NOTES_ARCHITECTURE.md`。
+- 筆記放哪：這台電腦的本機設定檔記的 `notes_dir.<專案名>`（由 `/setup` 填；權威見 `rules/NOTES_ARCHITECTURE.md` §2-1）；筆記架構＝`rules/NOTES_ARCHITECTURE.md`。
 - 誰寫筆記、subagent 回報的「筆記候選」段：見 `MODEL_DISPATCH.md` §1；一個 session 的完整寫入時機（開工→工作中→收尾）與「觸發→目的地」對照表：見 `SESSION_LOOP.md`。
 
 ## 2. 筆記壓縮儀式（長期維護循環）
@@ -40,7 +40,7 @@
 
 **入口**：新 session 打 `/ko`（使用者層 skill，母本 `agent-relay-kit/skills/ko/`）——讀 `HANDOFF.md` → 讀它「必讀」清單指名的檔 → 回報「開工摘要」→ 停下等指示。`/ko` 不問任何問題；找不到個人層或 `HANDOFF.md` 就明說缺哪個、建議打 `/setup`、停下。
 
-**存放**：`<筆記目錄>/HANDOFF.md`，所有筆記 profile 位置相同（筆記目錄路徑＝個人層 `~/.claude/personal/<專案名>.md` 的 `setup:notes_dir` 行，由 `/setup` 填）。**唯一存放位置**——不散存其他制度檔或筆記主檔；INDEX 等主檔只留一行指標。
+**存放**：`<筆記目錄>/HANDOFF.md`，所有筆記 profile 位置相同（筆記目錄路徑記在這台電腦的本機設定檔，由 `/setup` 填；權威見 `rules/NOTES_ARCHITECTURE.md` §2-1）。**唯一存放位置**——不散存其他制度檔或筆記主檔；INDEX 等主檔只留一行指標。
 
 **格式**：照範本 `templates/HANDOFF.template.md` 建（`/setup` 會自動建）。標記行（`handoff:stamp`／`manual`／`todo`／`auto`）是給 `/ko` 數行數與 hook 定位用的，不可刪。
 
@@ -185,3 +185,4 @@
 | 2026-12-15 | 累積差異複查修正：§5 新 worktree 起手序列第 2 步補「副本分開時一律在生效副本跑 bootstrap」，指向 `docs/SETUP.md`「維護者：生效副本與開發副本分開」。 |
 | 2026-12-22 | 補丁審計第二批：§1 規則 2 觸發點補「未定案的事不寫進筆記」（自 `SESSION_LOOP.md` 原判準節併入）。 |
 | 2026-12-22 | §3 `/ko` 的回報改為固定三欄的開工摘要，拿掉「寫不出要點＝沒讀」的證明要求。 |
+| 2026-12-30 | §1 規則 2「筆記放哪」、§3「存放」的筆記路徑出處改成本機設定檔（權威指 `NOTES_ARCHITECTURE.md` §2-1）。 |

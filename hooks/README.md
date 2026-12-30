@@ -31,7 +31,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 
 | 檔 | 事件 | 做什麼 |
 | --- | --- | --- |
-| `handoff-locate.sh` | （被另兩支 source） | 三跳定位 HANDOFF：①`git worktree list` 第一行＝主 checkout → ②專案 root `CLAUDE.md` 的 `@~/.claude/personal/<專案名>.md` 取專案名 → ③個人層 `setup:notes_dir=` 行取筆記目錄 → `<notes_dir>/HANDOFF.md`。**任一跳失敗＝靜默 exit 0**，不報錯、不建檔。 |
+| `handoff-locate.sh` | （被另兩支 source） | 三跳定位 HANDOFF：①`git worktree list` 第一行＝主 checkout → ②專案 root `CLAUDE.md` 的 `@~/.claude/personal/<專案名>.md` 取專案名 → ③本機設定檔 `agent-relay-kit.local` 的 `notes_dir.<專案名>` 取筆記目錄（經 `tools/machine-paths.sh`） → `<notes_dir>/HANDOFF.md`。**任一跳失敗＝靜默 exit 0**，不報錯、不建檔。 |
 | `handoff-autosnapshot.sh` | `PostCompact` | 只替換 `<!-- handoff:auto:start -->`～`<!-- handoff:auto:end -->` 之間：第一行 `> 自動快照：<ISO 時間>・trigger=<manual\|auto>・session=<前 8 碼>`，空一行，接摘要全文。人工段一個位元不動；先寫暫存檔再 `mv` 原子覆蓋。 |
 | `handoff-remind.sh` | `SessionStart`（`compact`） | HANDOFF 存在就 stdout 一行：「⚙️ context 剛壓縮過。繼續前先用 Read 讀 <絕對路徑> 並回報開工摘要（人工段優先、自動快照段次之）」。 |
 
@@ -156,7 +156,7 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
   - 放行只能由使用者在視窗上按，模型不能自己建放行記號。
 - **狀態檔**：`~/.claude/state/cross-repo-approved/<session_id>`，純文字，一行一個已獲准 repo 的 git common dir（`git rev-parse --path-format=absolute --git-common-dir`），所以同一個 repo 的 worktree 一起放行。`session_id` 只留英數、底線、連字號再當檔名。每次記錄時順手刪掉超過 7 天沒動的檔。要收回某個窗的放行，刪掉它的狀態檔即可。
 - **「另一個 git repo」的判法**：目標檔（是 symlink 先解開）最近一層存在的資料夾，跟 cwd，各自的 git common dir 不同。同一個 repo 的 worktree 與主 checkout 算同一個。cwd 不在任何 git repo（例：指揮窗開在放多個 repo 的上層資料夾）時，目標只要在某個 git repo 就算「另一個」，照樣詢問（使用者決定：不問的話，這種窗改哪個 repo 都不會被攔）。經 symlink 指到生效副本（例：`~/.claude/skills/<名>/`）也會詢問，因為那是另一份 clone。
-- **不詢問**：目標不在任何 git repo（暫存區、`~/.claude/` 底下的 memory、不進版控的筆記目錄）；目標在本專案的筆記目錄（個人層 `setup:notes_dir`，用 `handoff-locate.sh` 定位，筆記目錄自己是 git repo 也不詢問）。cwd 不在 git repo 時沒有「本專案」，筆記目錄若是 git repo 會被詢問一次。
+- **不詢問**：目標不在任何 git repo（暫存區、`~/.claude/` 底下的 memory、不進版控的筆記目錄）；目標在本專案的筆記目錄（本機設定檔的筆記路徑，用 `handoff-locate.sh` 定位，筆記目錄自己是 git repo 也不詢問）。cwd 不在 git repo 時沒有「本專案」，筆記目錄若是 git repo 會被詢問一次。
 - **實測過的行為**（Claude Code 2.1.358，`claude -p`、haiku，探測 hook 記錄輸入）：
   - `-p` 底下沒人能回答詢問：「接受編輯」與「略過權限」兩種模式都等同拒絕，檔案沒建立，模型讀到的是 `permissionDecisionReason`；拒絕時 `PostToolUse` 不觸發。所以行為評測不會卡住。
   - 子代理改檔時兩個事件都會觸發，帶的 `session_id` 是**主對話的**，另有 `agent_id`、`agent_type`。子代理獲准也算同一個窗，主對話之後改同一個 repo 不再問。
@@ -193,3 +193,4 @@ session 做到一半 context 滿了被壓縮，壓縮後模型手上只剩一份
 | 2026-12-22 | 新增 §10「跨 repo 改檔提醒」（`cross-repo-edit.sh`）：PreToolUse（Edit／Write／NotebookEdit），目標在另一個 git repo 時注入一句指到 `DELEGATION_TEMPLATES.md` §6-1 的事實句，只提醒不擋；實測提醒在工具執行後才被模型讀到。緣起：補丁審計裁定「三個失效補丁的處置：做」。 |
 | 2026-12-22 | 檔頭「寫給誰」刪掉「含較弱模型」，和寫作規則的讀者說法一致。 |
 | 2026-12-28 | §10 改成「跨 repo 改檔詢問」：`cross-repo-edit.sh` 從只注入提醒改成 PreToolUse 回 `ask`（改之前由使用者決定），加掛 PostToolUse 記下核准（狀態檔以 `session_id` 為檔名、一行一個 repo 的 git common dir），同 session 同 repo 不再問；cwd 不在 git repo 時也詢問。推翻 2026-12-22「只提醒、不擋」的選擇。緣起：使用者要「改之前攔下來」，從三個方案選了「問一次就記住」。 |
+| 2026-12-30 | HANDOFF 定位第三跳改讀本機設定檔 `agent-relay-kit.local`（經 `tools/machine-paths.sh`），不再讀個人層的 `setup:notes_dir`；§3 表格與 §10「不詢問」說明跟著改。緣起：個人層在多台電腦共用，機器路徑改住不進版控的本機檔。 |

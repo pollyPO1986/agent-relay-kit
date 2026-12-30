@@ -64,7 +64,7 @@ setup:language=TODO
 - **錯誤修正：** 我指出錯誤或問「是我的印象有錯嗎？」時，先查證（讀檔、官方文件）再回答，不因為我這麼說就附和。我對了：直接給修正後的答案，不用反覆道歉；我錯了：直說並附出處。
 - **指稱方式：** 講到某個改動、檔案或段落時，寫「檔名＋節號或識別字」，不用自創的代稱或縮寫；全文見 `~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` §7、§8。
 - **筆記項目稱呼：** 在對話裡提到筆記、議題或審題的項目時，用白話標題，代號或編號放在括號裡補充。
-- **筆記更新：** 遇到決策定案、驗證通過、commit 完成時，直接更新筆記目錄（`setup:notes_dir`）裡的檔；這不需要另外授權，也不算超出任務範圍。這條只限筆記目錄的檔，其他檔照舊遵守「Git 操作時機」那條。全文見 `~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` §1 規則 2。
+- **筆記更新：** 遇到決策定案、驗證通過、commit 完成時，直接更新筆記目錄（`/setup` 設定的筆記資料夾）裡的檔；這不需要另外授權，也不算超出任務範圍。這條只限筆記目錄的檔，其他檔照舊遵守「Git 操作時機」那條。全文見 `~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` §1 規則 2。
 - **Git 操作時機：** 改完停在 staging 之前（連 `git add` 都不做），我說「review OK」或「幫我 commit」才動手；全文照 `~/.claude/agent-relay-rules/COLLABORATION_PROTOCOLS.md` §1 規則 1。某個專案要不同時機，在該專案個人層 §1 寫「覆寫 `COLLABORATION_PROTOCOLS.md` §1 規則 1」。
 - **Git 操作權限：** 到了要做的時候（時機見上一條）：可直接做：`git add`／`log`／`commit`；先問我：`git push`／`merge`／`reset`／`rebase`；**絕對禁止**：`git push -f`（含 `--force`、`--force-with-lease`）。清單外的 git 寫入操作一律先問。
 
@@ -75,4 +75,4 @@ setup:language=TODO
 ## 4. 📓 筆記預設
 
 - 筆記結構（profile）：每個專案由 `/setup` 選一支 `notes-*` skill，寫在專案層 `setup:notes_profile`（契約與內建 profile 見 `~/.claude/agent-relay-rules/NOTES_ARCHITECTURE.md` §2）。
-- 預設位置：與該專案主 checkout 同層的 `<project>-note/`（判準與選項見 `~/.claude/agent-relay-rules/NOTES_ARCHITECTURE.md` §2-1）。專案實際路徑記在專案層 `setup:notes_dir`。
+- 預設位置：與該專案主 checkout 同層的 `<project>-note/`（判準與選項見 `~/.claude/agent-relay-rules/NOTES_ARCHITECTURE.md` §2-1）。專案實際路徑記在這台電腦的本機設定檔（工具包旁邊的 `agent-relay-kit.local`，由 `/setup` 寫，不寫進個人層）。

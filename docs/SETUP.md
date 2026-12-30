@@ -47,6 +47,7 @@
 - **兩份的資料夾名都要是 `agent-relay-kit`**，放在不同的上層目錄（例：開發副本 `~/projects/agent-relay-kit`、生效副本 `~/projects/live/agent-relay-kit`）。原因：片段的 Read 允許規則比對 `//**/agent-relay-kit/rules/**`，資料夾改名就要跟著改規則（`rules/KNOWN_ISSUES.md` §6）。
 - **怎麼分辨現在是哪一種**：`readlink ~/.claude/agent-relay-rules`。指向別的資料夾＝已分開，你在開發副本；指向你所在這份、而且 `git branch --show-current` 沒有輸出（detached HEAD，停在 tag）＝已分開，你在生效副本（不改檔）；指向你所在這份、而且在分支上＝沒分開，照 `rules/KNOWN_ISSUES.md` §3「agent-relay-kit 本身不要開 git worktree」條的限制做事。
 - **`bootstrap.sh` 一律在生效副本跑**（`cd <生效副本> && ./bootstrap.sh …`；沒分開時就是唯一那份）。bootstrap 把連結接到「它執行所在的那一份」：從開發副本跑，rules、hooks、skills、agents 會全部改指回開發副本、不留備份，分開就被悄悄拆掉了。本檔與其他文件寫的 `<agent-relay-kit 路徑>/bootstrap.sh` 都指這一份。
+- **本機設定檔 `agent-relay-kit.local` 放在生效副本旁邊**（例：`~/projects/live/agent-relay-kit.local`）：它記這台電腦的筆記路徑等機器值，位置由實際在跑的那一份工具包往上一層算（`tools/machine-paths.sh`；說明見 `templates/agent-relay-kit.local.template`）。開發副本旁邊不會有這份檔，除非你在開發副本手動呼叫那支腳本。原本只有一份、後來才分成兩份時，舊的那份旁邊的本機設定檔要搬到生效副本旁邊，或在各專案重打一次 `/setup`。
 - ❌ 反例：模型要改制度檔時，順著 symlink 找到生效副本的路徑、直接改在那裡——改動立即生效、沒有 PR，下次 `git checkout <tag>` 還可能被擋或被蓋掉。改制度檔一律改開發副本的路徑。
 
 **建立生效副本（一次）**：
@@ -224,7 +225,7 @@ permissions.allow、permissions.ask、hooks 三項合併進 ~/.claude/settings.j
 
 ### 第 5 步：搬外部筆記（如果需要）
 
-外部筆記資料夾不在本 repo，從舊電腦拷貝（或雲端同步）到新電腦（路徑要跟個人層 `setup:notes_dir` 行一致；不一致就改個人層或用 `/setup` 重填）。換窗檔＝該目錄的 `HANDOFF.md`，`/ko` 從這裡開工。
+外部筆記資料夾不在本 repo，從舊電腦拷貝（或雲端同步）到新電腦，放哪都可以。接著在每個專案打一次 `/setup`：筆記路徑記在工具包旁邊的本機設定檔 `agent-relay-kit.local`（每台電腦各一份、不進版控），新電腦還沒有這份檔，或帶過來的是舊電腦的路徑，`/setup` 都會問你筆記放在哪，再寫進去。換窗檔＝該目錄的 `HANDOFF.md`，`/ko` 從這裡開工。
 
 > **memory 呢？**
 > 可以什麼都不做——CLAUDE.md 的制度路由已指向所有制度檔，新 session 讀得到一切，memory 會隨使用自然重新累積。想跟舊機完全一致，就照個人層母本裡該專案的 memory 重建指引（若有）。

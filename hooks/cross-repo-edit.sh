@@ -9,7 +9,7 @@
 # 「另一個 git repo」的判法：目標檔（是 symlink 先解開）最近一層存在的資料夾，跟 cwd，各自的 git common dir 不同。
 #   用 common dir 比，同一個 repo 的 worktree 與主 checkout 算同一個 repo。cwd 不在任何 git repo 時，目標只要在 git repo 就算「另一個」。
 # 不詢問：目標不在任何 git repo（暫存區、~/.claude 底下的 memory、不進版控的筆記目錄）；
-#   目標在本專案的筆記目錄（個人層 setup:notes_dir，用同目錄 handoff-locate.sh 定位；筆記目錄自己是 git repo 也不詢問）。
+#   目標在本專案的筆記目錄（本機設定檔的筆記路徑，用同目錄 handoff-locate.sh 定位；筆記目錄自己是 git repo 也不詢問）。
 # 狀態檔：${HOME}/.claude/state/cross-repo-approved/<session_id>，一行一個已獲准 repo 的 git common dir；超過 7 天的檔在記錄時順手清掉。
 #   子代理改檔帶的是主對話的 session_id（實測），所以子代理獲准也算同一個窗。
 # 故障放行：jq 不在、stdin 空、欄位缺、git 失敗＝exit 0 無輸出，不影響改檔。session_id 缺＝照樣詢問，只是不記。
